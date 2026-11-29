@@ -1,0 +1,517 @@
+"use client";
+
+import { Mail, MapPin, Phone } from "lucide-react";
+import type { PadLanguagePreset } from "../document.service";
+
+export type PadLogoPosition = "left" | "center" | "both";
+export type PadBanglaFont = "formal" | "modern";
+export type PadAccentTheme = "emerald" | "teal" | "navy" | "classic";
+export type PadDesignStyle = "banner" | "classic";
+
+export interface PadCustomization {
+  designStyle: PadDesignStyle;
+  preset: PadLanguagePreset;
+  showBn: boolean;
+  showEn: boolean;
+  showAr: boolean;
+  nameBn: string;
+  nameEn: string;
+  nameAr: string;
+  address: string;
+  addressEn: string;
+  phone: string;
+  email: string;
+  eiinOrCode: string;
+  establishedYear: string;
+  padTopText: string;
+  logoUrl: string;
+  logoPosition: PadLogoPosition;
+  banglaFont: PadBanglaFont;
+  accent: PadAccentTheme;
+  showWatermark: boolean;
+}
+
+const ACCENT_MAP: Record<
+  PadAccentTheme,
+  {
+    border: string;
+    title: string;
+    subtle: string;
+    bannerBg: string;
+    bannerLine: string;
+    bannerGold: string;
+  }
+> = {
+  emerald: {
+    border: "border-emerald-800",
+    title: "text-emerald-900",
+    subtle: "text-emerald-800",
+    bannerBg: "bg-[#00744b]",
+    bannerLine: "bg-[#00744b]",
+    bannerGold: "text-amber-300",
+  },
+  teal: {
+    border: "border-teal-800",
+    title: "text-teal-900",
+    subtle: "text-teal-800",
+    bannerBg: "bg-teal-800",
+    bannerLine: "bg-teal-800",
+    bannerGold: "text-amber-300",
+  },
+  navy: {
+    border: "border-blue-900",
+    title: "text-blue-950",
+    subtle: "text-blue-900",
+    bannerBg: "bg-blue-950",
+    bannerLine: "bg-blue-950",
+    bannerGold: "text-amber-300",
+  },
+  classic: {
+    border: "border-slate-900",
+    title: "text-slate-950",
+    subtle: "text-slate-800",
+    bannerBg: "bg-slate-900",
+    bannerLine: "bg-slate-900",
+    bannerGold: "text-slate-200",
+  },
+};
+
+interface MadrasaPadHeaderProps {
+  config: PadCustomization;
+  memoNo?: string;
+  issueDate?: string;
+  compact?: boolean;
+}
+
+function splitDateBoxes(dateStr?: string): [string, string, string] {
+  if (!dateStr) return ["", "", ""];
+  const parts = dateStr.split(/[\/\-\.]/);
+  return [parts[0] ?? "", parts[1] ?? "", parts[2] ?? ""];
+}
+
+export function MadrasaPadHeader({
+  config,
+  memoNo,
+  issueDate,
+  compact = false,
+}: MadrasaPadHeaderProps) {
+  const accent = ACCENT_MAP[config.accent];
+  const isArabicOnly = config.preset === "AR";
+  const isEnglishOnly = config.preset === "EN";
+
+  const showBn =
+    config.preset === "BN" || (config.preset === "MIXED" && config.showBn);
+  const showEn =
+    config.preset === "EN" || (config.preset === "MIXED" && config.showEn);
+  const showAr =
+    config.preset === "AR" || (config.preset === "MIXED" && config.showAr);
+
+  const bnFontClass =
+    config.banglaFont === "formal" ? "font-bn-formal" : "font-sans";
+
+  // স্টাইল ১: আইকনিক মাদ্রাসা ব্যানার প্যাড ডিজাইন
+  if (config.designStyle === "banner") {
+    const [d1, d2, d3] = splitDateBoxes(issueDate);
+    const hasSideTitles = showAr && showEn;
+
+    return (
+      <div dir={isArabicOnly ? "rtl" : "ltr"} className="text-slate-900">
+        {/* মূল রঙিন ব্যানার */}
+        <div
+          className={`${accent.bannerBg} text-white ${
+            compact ? "px-4 py-2.5" : "px-5 py-4 sm:px-6"
+          }`}
+        >
+          {/* সারি ১: বামে আরবি নাম + মাঝে গোল লোগো + ডানে ইংরেজি নাম */}
+          {(showAr || showEn || config.logoUrl) && (
+            <div className="flex items-center justify-between gap-2.5">
+              {hasSideTitles ? (
+                <>
+                  <p
+                    dir="rtl"
+                    className={`font-ar-formal flex-1 text-right font-bold leading-snug ${accent.bannerGold} ${
+                      compact ? "text-xs" : "text-sm sm:text-base"
+                    }`}
+                  >
+                    {config.nameAr}
+                  </p>
+                  {config.logoUrl && (
+                    <div
+                      className={`shrink-0 overflow-hidden rounded-full border-2 border-white/90 bg-white p-0.5 shadow-xs ${
+                        compact ? "h-10 w-10" : "h-12 w-12 sm:h-14 sm:w-14"
+                      }`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={config.logoUrl}
+                        alt="লোগো"
+                        className="h-full w-full object-contain"
+                      />
+                    </div>
+                  )}
+                  <p
+                    className={`font-en-formal flex-1 text-left font-bold uppercase tracking-tight leading-snug ${accent.bannerGold} ${
+                      compact ? "text-[10px]" : "text-[11px] sm:text-xs"
+                    }`}
+                  >
+                    {config.nameEn}
+                  </p>
+                </>
+              ) : (
+                <div className="flex w-full items-center justify-center gap-3">
+                  {config.logoUrl && (
+                    <div
+                      className={`shrink-0 overflow-hidden rounded-full border-2 border-white/90 bg-white p-0.5 shadow-xs ${
+                        compact ? "h-10 w-10" : "h-12 w-12 sm:h-14 sm:w-14"
+                      }`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={config.logoUrl}
+                        alt="লোগো"
+                        className="h-full w-full object-contain"
+                      />
+                    </div>
+                  )}
+                  {showAr && config.nameAr && (
+                    <p
+                      dir="rtl"
+                      className={`font-ar-formal font-bold ${accent.bannerGold} ${
+                        isArabicOnly
+                          ? compact
+                            ? "text-xl"
+                            : "text-2xl sm:text-3xl text-white"
+                          : compact
+                            ? "text-sm"
+                            : "text-base sm:text-lg"
+                      }`}
+                    >
+                      {config.nameAr}
+                    </p>
+                  )}
+                  {showEn && config.nameEn && (
+                    <p
+                      className={`font-en-formal font-bold uppercase tracking-wide ${
+                        isEnglishOnly
+                          ? compact
+                            ? "text-lg text-white"
+                            : "text-xl sm:text-2xl text-white"
+                          : `${accent.bannerGold} text-xs sm:text-sm`
+                      }`}
+                    >
+                      {config.nameEn}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* সারি ২: বড় সাদা বাংলা শিরোনাম */}
+          {showBn && config.nameBn && (
+            <h2
+              className={`${bnFontClass} mt-1.5 text-center font-bold tracking-wide text-white drop-shadow-xs ${
+                compact ? "text-xl" : "text-2xl sm:text-[30px] leading-tight"
+              }`}
+            >
+              {config.nameBn}
+            </h2>
+          )}
+
+          {/* সারি ৩: EIIN ও ঠিকানা */}
+          <div
+            className={`mt-2 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 text-center text-white/95 ${
+              isArabicOnly
+                ? "font-ar-formal text-xs"
+                : isEnglishOnly
+                  ? "font-en-formal text-[11px]"
+                  : `${bnFontClass} text-[11px] sm:text-xs`
+            }`}
+          >
+            {config.eiinOrCode && (
+              <span className="font-semibold">
+                {isArabicOnly
+                  ? `الرمز: ${config.eiinOrCode}`
+                  : `EIIN : ${config.eiinOrCode}`}
+              </span>
+            )}
+            {config.eiinOrCode && config.address && (
+              <span className="opacity-60">|</span>
+            )}
+            {config.address && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-3 w-3 shrink-0 text-amber-300" />
+                <span>
+                  {isEnglishOnly
+                    ? config.addressEn || config.address
+                    : config.address}
+                </span>
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* ব্যানারের নিচে চিকন ম্যাচিং বর্ডার লাইন (এপার থেকে ওপার) */}
+        <div className={`mt-1 h-[2px] w-full ${accent.bannerLine}`} />
+
+        {/* সূত্র ও বক্সযুক্ত তারিখ (টেক্সটের জন্য ভেতরের মার্জিন) */}
+        {(memoNo || issueDate) && (
+          <div
+            className={`mt-4 flex flex-wrap items-center justify-between gap-2 px-8 text-xs font-semibold text-slate-800 sm:px-10 print:px-[16mm] ${
+              isArabicOnly
+                ? "font-ar-formal"
+                : isEnglishOnly
+                  ? "font-en-formal"
+                  : bnFontClass
+            }`}
+          >
+            <span>
+              {isArabicOnly
+                ? `الرقم : ${memoNo || "................"}`
+                : isEnglishOnly
+                  ? `Ref : ${memoNo || "................"}`
+                  : `সূত্র : ${memoNo || "................"}`}
+            </span>
+
+            <div className="inline-flex items-center gap-1.5">
+              <span>
+                {isArabicOnly
+                  ? "التاريخ :"
+                  : isEnglishOnly
+                    ? "Date :"
+                    : "তারিখ :"}
+              </span>
+              <span className="inline-flex h-6 min-w-8 items-center justify-center rounded border border-slate-400 px-1.5 text-[11px]">
+                {d1}
+              </span>
+              <span className="inline-flex h-6 min-w-8 items-center justify-center rounded border border-slate-400 px-1.5 text-[11px]">
+                {d2}
+              </span>
+              <span className="inline-flex h-6 min-w-12 items-center justify-center rounded border border-slate-400 px-2 text-[11px]">
+                {d3}
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // স্টাইল ২: ক্লাসিক সাদা প্যাড ডিজাইন
+  const topMotto = isArabicOnly
+    ? "بسم الله الرحمن الرحيم"
+    : isEnglishOnly
+      ? "In the Name of Allah, the Most Gracious, the Most Merciful"
+      : config.padTopText;
+
+  const logoElement = config.logoUrl ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={config.logoUrl}
+      alt="প্রতিষ্ঠানের লোগো"
+      className={
+        compact
+          ? "h-12 w-12 shrink-0 object-contain"
+          : "h-16 w-16 shrink-0 object-contain sm:h-20 sm:w-20"
+      }
+    />
+  ) : null;
+
+  return (
+    <div dir={isArabicOnly ? "rtl" : "ltr"} className="text-slate-900">
+      <div
+        className={`w-full border-b-[3px] border-double ${accent.border} ${
+          compact
+            ? "px-4 pt-3 pb-2.5"
+            : "px-8 pt-7 pb-4 sm:px-10 print:px-[16mm] print:pt-[12mm]"
+        }`}
+      >
+        {topMotto && (
+          <p
+            className={`text-center font-semibold ${accent.subtle} ${
+              isArabicOnly
+                ? "font-ar-formal text-base"
+                : isEnglishOnly
+                  ? "font-en-formal text-[11px] italic"
+                  : `${bnFontClass} text-xs`
+            }`}
+          >
+            {topMotto}
+          </p>
+        )}
+
+        {logoElement && config.logoPosition === "center" && (
+          <div className="my-1.5 flex justify-center">{logoElement}</div>
+        )}
+
+        <div className="mt-1 flex items-center justify-between gap-3">
+          {logoElement &&
+            (config.logoPosition === "left" ||
+              config.logoPosition === "both") && <div>{logoElement}</div>}
+
+          <div className="min-w-0 flex-1 text-center">
+            {showAr && config.nameAr && (
+              <p
+                dir="rtl"
+                className={`font-ar-formal font-bold leading-snug ${
+                  isArabicOnly
+                    ? `${accent.title} ${compact ? "text-xl" : "text-2xl sm:text-3xl"}`
+                    : `text-slate-800 ${compact ? "text-base" : "text-lg sm:text-xl"}`
+                }`}
+              >
+                {config.nameAr}
+              </p>
+            )}
+
+            {showBn && config.nameBn && (
+              <h2
+                className={`${bnFontClass} font-bold leading-tight ${accent.title} ${
+                  compact ? "text-lg" : "text-2xl sm:text-3xl"
+                }`}
+              >
+                {config.nameBn}
+              </h2>
+            )}
+
+            {showEn && config.nameEn && (
+              <p
+                className={`font-en-formal font-bold tracking-wide ${
+                  isEnglishOnly
+                    ? `${accent.title} ${compact ? "text-base" : "text-xl sm:text-2xl"}`
+                    : `mt-0.5 text-slate-700 ${compact ? "text-[11px]" : "text-xs sm:text-sm uppercase"}`
+                }`}
+              >
+                {config.nameEn}
+              </p>
+            )}
+
+            <p
+              className={`mt-1 text-slate-700 ${
+                isArabicOnly
+                  ? "font-ar-formal text-xs"
+                  : isEnglishOnly
+                    ? "font-en-formal text-xs"
+                    : `${bnFontClass} text-xs`
+              }`}
+            >
+              {isEnglishOnly
+                ? config.addressEn || config.address
+                : config.address}
+            </p>
+
+            <div
+              className={`mt-0.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600 ${
+                isArabicOnly
+                  ? "font-ar-formal"
+                  : isEnglishOnly
+                    ? "font-en-formal"
+                    : bnFontClass
+              }`}
+            >
+              {config.establishedYear && (
+                <span>
+                  {isArabicOnly
+                    ? `تأسست: ${config.establishedYear}`
+                    : isEnglishOnly
+                      ? `Estd: ${config.establishedYear}`
+                      : `স্থাপিত: ${config.establishedYear}`}
+                </span>
+              )}
+              {config.eiinOrCode && (
+                <span>
+                  {isArabicOnly
+                    ? `الرمز: ${config.eiinOrCode}`
+                    : isEnglishOnly
+                      ? `EIIN / Code: ${config.eiinOrCode}`
+                      : `কোড / EIIN: ${config.eiinOrCode}`}
+                </span>
+              )}
+              {config.phone && (
+                <span>
+                  {isArabicOnly
+                    ? `الهاتف: ${config.phone}`
+                    : isEnglishOnly
+                      ? `Phone: ${config.phone}`
+                      : `মোবাইল: ${config.phone}`}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {logoElement && config.logoPosition === "both" && (
+            <div>{logoElement}</div>
+          )}
+          {logoElement && config.logoPosition === "left" && (
+            <div className={compact ? "w-12 shrink-0" : "w-16 shrink-0 sm:w-20"} />
+          )}
+        </div>
+      </div>
+
+      {(memoNo || issueDate) && (
+        <div
+          className={`mt-3 flex items-center justify-between px-8 text-xs font-medium text-slate-700 sm:px-10 print:px-[16mm] ${
+            isArabicOnly
+              ? "font-ar-formal"
+              : isEnglishOnly
+                ? "font-en-formal"
+                : bnFontClass
+          }`}
+        >
+          <span>
+            {isArabicOnly
+              ? `الرقم المرجعي: ${memoNo || "................"}`
+              : isEnglishOnly
+                ? `Ref No: ${memoNo || "................"}`
+                : `স্মারক নং: ${memoNo || "................"}`}
+          </span>
+          <span>
+            {isArabicOnly
+              ? `التاريخ: ${issueDate || "................"}`
+              : isEnglishOnly
+                ? `Date: ${issueDate || "................"}`
+                : `তারিখ: ${issueDate || "................"}`}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * ব্যানার প্যাডের নিচের সলিড ইমেইল ও মোবাইল ফুটার বার
+ */
+export function MadrasaPadFooter({ config }: { config: PadCustomization }) {
+  if (config.designStyle !== "banner") return null;
+  if (!config.email && !config.phone) return null;
+
+  const accent = ACCENT_MAP[config.accent];
+
+  return (
+    <div className="mt-auto w-full pt-6">
+      <div className={`mb-1 h-[2px] w-full ${accent.bannerLine}`} />
+      <div
+        className={`${accent.bannerBg} flex flex-wrap items-center justify-center gap-x-5 gap-y-1 px-4 py-2.5 text-xs font-medium text-white`}
+      >
+        {config.email && (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-slate-800">
+              <Mail className="h-3 w-3" />
+            </span>
+            <span>{config.email}</span>
+          </span>
+        )}
+        {config.email && config.phone && (
+          <span className="hidden h-4 w-px bg-white/40 sm:inline-block" />
+        )}
+        {config.phone && (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-slate-800">
+              <Phone className="h-3 w-3" />
+            </span>
+            <span>{config.phone}</span>
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}

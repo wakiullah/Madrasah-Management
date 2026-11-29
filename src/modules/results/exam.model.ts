@@ -1,0 +1,60 @@
+import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
+
+const subjectSchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    fullMarks: { type: Number, required: true, min: 1, default: 100 },
+    passMarks: { type: Number, required: true, min: 0, default: 33 },
+  },
+  { _id: false }
+);
+
+const examSchema = new Schema(
+  {
+    institutionId: {
+      type: Schema.Types.ObjectId,
+      ref: "Institution",
+      required: true,
+      index: true,
+    },
+    sessionId: {
+      type: Schema.Types.ObjectId,
+      ref: "AcademicSession",
+      required: true,
+    },
+    classId: {
+      type: Schema.Types.ObjectId,
+      ref: "ClassRoom",
+      required: true,
+    },
+    name: { type: String, required: true, trim: true },
+    resultType: {
+      type: String,
+      enum: ["GRADE", "NON_GRADE"],
+      default: "GRADE",
+    },
+    subjects: {
+      type: [subjectSchema],
+      required: true,
+      validate: [
+        (val: unknown[]) => val.length > 0,
+        "কমপক্ষে একটি বিষয় যুক্ত করুন",
+      ],
+    },
+    examDate: { type: String, trim: true, default: "" },
+  },
+  { timestamps: true }
+);
+
+examSchema.index(
+  { institutionId: 1, sessionId: 1, classId: 1, name: 1 },
+  { unique: true }
+);
+
+export type ExamDoc = InferSchemaType<typeof examSchema> & {
+  _id: mongoose.Types.ObjectId;
+};
+
+export const Exam: Model<ExamDoc> =
+  (mongoose.models.Exam as Model<ExamDoc>) ||
+  mongoose.model<ExamDoc>("Exam", examSchema);
