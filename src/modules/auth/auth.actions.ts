@@ -26,7 +26,7 @@ const setupSchema = z.object({
     .min(3, "প্রতিষ্ঠানের নাম কমপক্ষে ৩ অক্ষরের হতে হবে"),
   address: z.string().trim().min(3, "প্রতিষ্ঠানের ঠিকানা লিখুন"),
   phone: z.string().trim().min(10, "সঠিক মোবাইল নম্বর লিখুন"),
-  adminName: z.string().trim().min(2, "প্রশাসকের নাম লিখুন"),
+  adminName: z.string().trim().min(2, "এডমিনের নাম লিখুন"),
   email: z.string().trim().email("সঠিক ইমেইল ঠিকানা লিখুন"),
   password: z.string().min(6, "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে"),
 });

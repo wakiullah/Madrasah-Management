@@ -187,13 +187,13 @@ export function AuthForms({ defaultTab, isDbConfigured }: AuthFormsProps) {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-foreground">
-                    প্রশাসকের নাম *
+                    এডমিনের নাম *
                   </label>
                   <input
                     required
                     name="adminName"
                     type="text"
-                    placeholder="আপনার নাম"
+                    placeholder="এডমিনের নাম লিখুন"
                     className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
