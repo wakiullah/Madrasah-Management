@@ -209,7 +209,7 @@ export function ExamRoutinePanel({
           <select
             value={activeId}
             onChange={(e) => loadRoutine(e.target.value)}
-            className="h-10 min-w-56 rounded-xl border border-input bg-background px-3 text-sm font-semibold text-foreground focus:border-primary focus:outline-none"
+            className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm font-semibold text-foreground focus:border-primary focus:outline-none sm:w-auto sm:min-w-56"
           >
             {routines.map((r) => (
               <option key={r.id} value={r.id}>

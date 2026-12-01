@@ -146,7 +146,7 @@ export function StaffDirectory({
       {/* হেডার */}
       <div className="no-print flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
             শিক্ষক ও কর্মচারী
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -318,7 +318,7 @@ export function StaffDirectory({
       {/* মডাল */}
       {isModalOpen && (
         <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-xl">
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-4 shadow-xl sm:p-6">
             <div className="flex items-center justify-between border-b border-border pb-4">
               <h2 className="text-lg font-bold text-foreground">
                 {editingId

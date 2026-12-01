@@ -7,7 +7,7 @@ export default async function SettingsPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+        <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
           প্রতিষ্ঠান সেটিংস
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">

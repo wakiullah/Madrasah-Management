@@ -182,7 +182,7 @@ export function ResultsWorkspace({ data }: { data: ResultsWorkspaceData }) {
       {/* হেডার */}
       <div className="no-print flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
             ফলাফল ব্যবস্থাপনা
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -226,7 +226,7 @@ export function ResultsWorkspace({ data }: { data: ResultsWorkspaceData }) {
             setSaveFeedback(null);
             setHasUnsavedChanges(false);
           }}
-          className="h-10 min-w-56 flex-1 rounded-xl border border-input bg-background px-3 text-sm font-semibold text-foreground focus:border-primary focus:outline-none sm:flex-none"
+          className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm font-semibold text-foreground focus:border-primary focus:outline-none sm:w-auto sm:min-w-56"
         >
           {filteredExams.length === 0 ? (
             <option value="">কোনো পরীক্ষা নেই</option>
@@ -272,7 +272,7 @@ export function ResultsWorkspace({ data }: { data: ResultsWorkspaceData }) {
 
       {/* কোনো পরীক্ষা না থাকলে খালি অবস্থা */}
       {!activeExam ? (
-        <div className="rounded-2xl border border-dashed border-border bg-card p-12 text-center">
+        <div className="rounded-2xl border border-dashed border-border bg-card p-6 text-center sm:p-12">
           <Award className="mx-auto h-10 w-10 text-muted-foreground/60" />
           <h2 className="mt-3 text-base font-bold text-foreground">
             এখনো কোনো পরীক্ষা তৈরি করা হয়নি

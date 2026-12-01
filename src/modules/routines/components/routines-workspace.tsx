@@ -20,7 +20,7 @@ export function RoutinesWorkspace({ data }: { data: RoutinesWorkspaceData }) {
       {/* হেডার */}
       <div className="no-print flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
             ক্লাস ও পরীক্ষার রুটিন
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">

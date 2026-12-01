@@ -33,8 +33,36 @@ export function CombinedResultSheet({
     0
   );
 
+  function handlePrint() {
+    const prevTitle = document.title;
+    const safeClass = exam.className.replace(/[\\/:*?"<>|]/g, "-");
+    const safeExam = exam.name.replace(/[\\/:*?"<>|]/g, "-");
+    document.title = `${safeClass} - ${safeExam} - সম্মিলিত ফলাফল`;
+    window.addEventListener(
+      "afterprint",
+      () => {
+        document.title = prevTitle;
+      },
+      { once: true }
+    );
+    window.print();
+  }
+
   return (
     <div className="space-y-5">
+      <style>{`
+        @media print {
+          @page {
+            size: A4 landscape;
+            margin: 8mm;
+          }
+          html, body, .bg-background {
+            width: 100% !important;
+            min-height: auto !important;
+            background: #ffffff !important;
+          }
+        }
+      `}</style>
       {/* পরিসংখ্যান কার্ড (প্রিন্টে দেখাবে না) */}
       <div className="no-print grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-border bg-card p-4">
@@ -85,7 +113,7 @@ export function CombinedResultSheet({
         </p>
         <button
           type="button"
-          onClick={() => window.print()}
+          onClick={handlePrint}
           className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
         >
           <Printer className="h-4 w-4" />
@@ -94,7 +122,7 @@ export function CombinedResultSheet({
       </div>
 
       {/* প্রিন্ট-রেডি ট্যাবুলেশন শিট */}
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-xs print:rounded-none print:border-none print:p-0 print:shadow-none">
+      <div className="rounded-2xl border border-border bg-card p-3.5 shadow-xs sm:p-5 print:rounded-none print:border-none print:bg-white print:p-0 print:shadow-none">
         {/* প্রাতিষ্ঠানিক হেডার */}
         <div className="border-b-2 border-primary/70 pb-4 text-center print:border-slate-800">
           {institution.padTopText && (
@@ -122,47 +150,53 @@ export function CombinedResultSheet({
         </div>
 
         {/* টেবিল */}
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs sm:text-sm">
-            <thead>
-              <tr className="border-b border-border bg-secondary/60 text-xs font-bold text-foreground print:border-slate-400 print:bg-slate-100 print:text-black">
-                <th className="border border-border px-2.5 py-2.5 text-center print:border-slate-400">
+        <div className="mt-4 overflow-x-auto print:overflow-visible">
+          <table
+            className={`w-full border-collapse text-left text-xs sm:text-sm print:w-full ${
+              exam.subjects.length > 7
+                ? "print:text-[10px] print:leading-tight"
+                : "print:text-[11px] print:leading-tight"
+            }`}
+          >
+            <thead className="print:table-header-group">
+              <tr className="border-b border-border bg-secondary/60 text-xs font-bold text-foreground print:border-slate-400 print:bg-slate-100 print:text-[inherit] print:text-black">
+                <th className="border border-border px-2.5 py-2.5 text-center print:border-slate-400 print:px-1 print:py-1.5">
                   রোল
                 </th>
-                <th className="border border-border px-3 py-2.5 print:border-slate-400">
+                <th className="border border-border px-3 py-2.5 print:border-slate-400 print:px-1.5 print:py-1.5">
                   শিক্ষার্থীর নাম
                 </th>
                 {exam.subjects.map((sub) => (
                   <th
                     key={sub.name}
-                    className="border border-border px-2 py-2.5 text-center print:border-slate-400"
+                    className="border border-border px-2 py-2.5 text-center print:border-slate-400 print:px-1 print:py-1.5"
                   >
-                    <div>{sub.name}</div>
-                    <div className="text-[10px] font-normal text-muted-foreground print:text-slate-600">
+                    <div className="print:break-words">{sub.name}</div>
+                    <div className="text-[10px] font-normal text-muted-foreground print:text-[8px] print:text-slate-600">
                       ({toBnDigits(sub.fullMarks)})
                     </div>
                   </th>
                 ))}
-                <th className="border border-border px-2.5 py-2.5 text-center print:border-slate-400">
+                <th className="border border-border px-2.5 py-2.5 text-center print:border-slate-400 print:px-1 print:py-1.5">
                   মোট
                 </th>
-                <th className="border border-border px-2.5 py-2.5 text-center print:border-slate-400">
+                <th className="border border-border px-2.5 py-2.5 text-center print:border-slate-400 print:px-1 print:py-1.5">
                   শতকরা
                 </th>
                 {isGradeBased && (
                   <>
-                    <th className="border border-border px-2.5 py-2.5 text-center print:border-slate-400">
+                    <th className="border border-border px-2.5 py-2.5 text-center print:border-slate-400 print:px-1 print:py-1.5">
                       GPA
                     </th>
-                    <th className="border border-border px-2.5 py-2.5 text-center print:border-slate-400">
+                    <th className="border border-border px-2.5 py-2.5 text-center print:border-slate-400 print:px-1 print:py-1.5">
                       গ্রেড
                     </th>
                   </>
                 )}
-                <th className="border border-border px-2.5 py-2.5 text-center print:border-slate-400">
+                <th className="border border-border px-2.5 py-2.5 text-center print:border-slate-400 print:px-1 print:py-1.5">
                   ফলাফল
                 </th>
-                <th className="border border-border px-2.5 py-2.5 text-center print:border-slate-400">
+                <th className="border border-border px-2.5 py-2.5 text-center print:border-slate-400 print:px-1 print:py-1.5">
                   মেধাক্রম
                 </th>
               </tr>
@@ -181,12 +215,12 @@ export function CombinedResultSheet({
                 results.map((row) => (
                   <tr
                     key={row.studentId}
-                    className="hover:bg-secondary/30 print:hover:bg-transparent"
+                    className="hover:bg-secondary/30 print:break-inside-avoid print:hover:bg-transparent"
                   >
-                    <td className="border border-border px-2.5 py-2 text-center font-semibold print:border-slate-400">
+                    <td className="border border-border px-2.5 py-2 text-center font-semibold print:border-slate-400 print:px-1 print:py-1">
                       {toBnDigits(row.roll)}
                     </td>
-                    <td className="border border-border px-3 py-2 font-semibold print:border-slate-400">
+                    <td className="border border-border px-3 py-2 font-semibold print:border-slate-400 print:px-1.5 print:py-1">
                       {onSelectStudent ? (
                         <button
                           type="button"
@@ -202,19 +236,19 @@ export function CombinedResultSheet({
                     {row.subjects.map((sub) => (
                       <td
                         key={sub.subjectName}
-                        className={`border border-border px-2 py-2 text-center print:border-slate-400 ${
+                        className={`border border-border px-2 py-2 text-center print:border-slate-400 print:px-1 print:py-1 ${
                           !sub.isPassed
                             ? "bg-destructive/5 font-bold text-destructive print:text-red-700"
                             : ""
                         }`}
                       >
                         {sub.isAbsent ? (
-                          <span className="text-[11px]">অনুপস্থিত</span>
+                          <span className="text-[11px] print:text-[8px]">অনু</span>
                         ) : (
                           <div>
                             <span>{toBnDigits(sub.obtained)}</span>
                             {isGradeBased && (
-                              <span className="ml-1 text-[10px] text-muted-foreground print:text-slate-600">
+                              <span className="ml-1 text-[10px] text-muted-foreground print:ml-0.5 print:text-[8px] print:text-slate-600">
                                 ({sub.letterGrade})
                               </span>
                             )}
@@ -222,25 +256,25 @@ export function CombinedResultSheet({
                         )}
                       </td>
                     ))}
-                    <td className="border border-border px-2.5 py-2 text-center font-bold print:border-slate-400">
+                    <td className="border border-border px-2.5 py-2 text-center font-bold print:border-slate-400 print:px-1 print:py-1">
                       {toBnDigits(row.totalObtained)}
                     </td>
-                    <td className="border border-border px-2.5 py-2 text-center print:border-slate-400">
+                    <td className="border border-border px-2.5 py-2 text-center print:border-slate-400 print:px-1 print:py-1">
                       {toBnDigits(row.percentage)}%
                     </td>
                     {isGradeBased && (
                       <>
-                        <td className="border border-border px-2.5 py-2 text-center font-bold print:border-slate-400">
+                        <td className="border border-border px-2.5 py-2 text-center font-bold print:border-slate-400 print:px-1 print:py-1">
                           {toBnDigits(row.gpa.toFixed(2))}
                         </td>
-                        <td className="border border-border px-2.5 py-2 text-center font-bold print:border-slate-400">
+                        <td className="border border-border px-2.5 py-2 text-center font-bold print:border-slate-400 print:px-1 print:py-1">
                           {row.letterGrade}
                         </td>
                       </>
                     )}
-                    <td className="border border-border px-2.5 py-2 text-center print:border-slate-400">
+                    <td className="border border-border px-2.5 py-2 text-center print:border-slate-400 print:px-1 print:py-1">
                       <span
-                        className={`inline-block rounded px-2 py-0.5 text-[11px] font-bold ${
+                        className={`inline-block rounded px-2 py-0.5 text-[11px] font-bold print:px-0.5 print:py-0 print:text-[8px] ${
                           row.isPassed
                             ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 print:bg-transparent print:text-black"
                             : "bg-destructive/10 text-destructive print:bg-transparent print:text-red-700"
@@ -249,7 +283,7 @@ export function CombinedResultSheet({
                         {row.isPassed ? "উত্তীর্ণ" : "অকৃতকার্য"}
                       </span>
                     </td>
-                    <td className="border border-border px-2.5 py-2 text-center font-bold text-primary print:border-slate-400 print:text-black">
+                    <td className="border border-border px-2.5 py-2 text-center font-bold text-primary print:border-slate-400 print:px-1 print:py-1 print:text-black">
                       {formatMeritPositionBn(row.meritPosition)}
                     </td>
                   </tr>
@@ -260,7 +294,7 @@ export function CombinedResultSheet({
         </div>
 
         {/* স্বাক্ষর অংশ (প্রিন্টে সুন্দরভাবে দেখাবে) */}
-        <div className="mt-12 flex items-end justify-between px-4 text-xs text-muted-foreground print:text-black">
+        <div className="mt-8 flex flex-wrap items-end justify-between gap-4 px-1 text-xs text-muted-foreground sm:mt-12 sm:px-4 print:mt-8 print:flex-nowrap print:break-inside-avoid print:px-4 print:text-[10px] print:text-black">
           <div className="border-t border-border pt-1.5 text-center print:border-slate-700">
             <p className="font-semibold">শ্রেণি শিক্ষকের স্বাক্ষর</p>
           </div>

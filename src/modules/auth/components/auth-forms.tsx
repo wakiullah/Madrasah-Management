@@ -51,7 +51,7 @@ export function AuthForms({ defaultTab, isDbConfigured }: AuthFormsProps) {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
             <GraduationCap className="h-6 w-6" />
           </div>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="mt-4 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
             শিক্ষাঙ্গন
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -60,7 +60,7 @@ export function AuthForms({ defaultTab, isDbConfigured }: AuthFormsProps) {
         </div>
 
         {/* কার্ড */}
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
           {/* ট্যাব সুইচার */}
           <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1">
             <button

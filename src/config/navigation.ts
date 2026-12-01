@@ -8,14 +8,22 @@ import {
   Wallet,
   MessageSquareText,
   Settings,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
+
+export interface NavSubItem {
+  title: string;
+  href: string;
+  icon: LucideIcon;
+}
 
 export interface NavItem {
   title: string;
   href: string;
   icon: LucideIcon;
   badge?: string;
+  subItems?: NavSubItem[];
 }
 
 export interface NavGroup {
@@ -51,6 +59,13 @@ export const DASHBOARD_NAV: NavGroup[] = [
         title: "ফলাফল ব্যবস্থাপনা",
         href: "/results",
         icon: Award,
+        subItems: [
+          {
+            title: "কুইক রেজাল্ট",
+            href: "/results/quick",
+            icon: Zap,
+          },
+        ],
       },
       {
         title: "ক্লাস ও পরীক্ষার রুটিন",

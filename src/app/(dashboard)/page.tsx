@@ -137,7 +137,7 @@ export default async function DashboardPage() {
       {/* স্বাগতম হেডার */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl lg:text-3xl">
             আসসালামু আলাইকুম, স্বাগতম
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">

@@ -46,7 +46,7 @@ export function InstitutionSettingsForm({
       {/* সেটিংস ফর্ম */}
       <form
         onSubmit={handleSubmit}
-        className="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-xs lg:col-span-7"
+        className="space-y-5 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6 lg:col-span-7"
       >
         <div>
           <h2 className="text-lg font-bold text-foreground">
@@ -241,7 +241,7 @@ export function InstitutionSettingsForm({
         <h3 className="text-sm font-bold text-foreground">
           বাই ডিফল্ট প্যাড হেডার প্রিভিউ
         </h3>
-        <div className="rounded-2xl border border-border bg-white p-6 text-slate-900 shadow-sm">
+        <div className="rounded-2xl border border-border bg-white p-4 text-slate-900 shadow-sm sm:p-6">
           <div className="border-b-2 border-teal-700 pb-4 text-center">
             {form.padTopText && (
               <p className="text-xs font-medium text-teal-800">

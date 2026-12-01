@@ -81,11 +81,14 @@ export function DashboardShell({
             <ul className="space-y-0.5">
               {group.items.map((item) => {
                 const Icon = item.icon;
+                const hasSubItems = Boolean(item.subItems?.length);
                 const isActive =
                   item.href === "/"
                     ? pathname === "/"
-                    : pathname === item.href ||
-                      pathname.startsWith(`${item.href}/`);
+                    : hasSubItems
+                      ? pathname === item.href
+                      : pathname === item.href ||
+                        pathname.startsWith(`${item.href}/`);
 
                 return (
                   <li key={item.href}>
@@ -112,6 +115,43 @@ export function DashboardShell({
                         <ChevronRight className="ml-auto h-3.5 w-3.5 text-primary/70" />
                       )}
                     </Link>
+                    {item.subItems && item.subItems.length > 0 && (
+                      <ul className="mt-0.5 ml-4 space-y-0.5 border-l border-sidebar-border pl-2.5">
+                        {item.subItems.map((sub) => {
+                          const SubIcon = sub.icon;
+                          const isSubActive =
+                            pathname === sub.href ||
+                            pathname.startsWith(`${sub.href}/`);
+                          return (
+                            <li key={sub.href}>
+                              <Link
+                                href={sub.href}
+                                onClick={() => setMobileOpen(false)}
+                                className={cn(
+                                  "group flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-all",
+                                  isSubActive
+                                    ? "bg-primary/10 text-primary dark:bg-primary/15"
+                                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                                )}
+                              >
+                                <SubIcon
+                                  className={cn(
+                                    "h-3.5 w-3.5 shrink-0 transition-colors",
+                                    isSubActive
+                                      ? "text-primary"
+                                      : "text-muted-foreground group-hover:text-foreground"
+                                  )}
+                                />
+                                <span className="truncate">{sub.title}</span>
+                                {isSubActive && (
+                                  <ChevronRight className="ml-auto h-3 w-3 text-primary/70" />
+                                )}
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
                   </li>
                 );
               })}
@@ -150,7 +190,7 @@ export function DashboardShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen overflow-x-clip bg-background">
       {/* ডেস্কটপ সাইডবার */}
       <aside className="no-print hidden w-64 shrink-0 border-r border-sidebar-border lg:block">
         <div className="sticky top-0 h-screen">{SidebarContent}</div>
@@ -172,7 +212,7 @@ export function DashboardShell({
       {/* মূল কন্টেন্ট এরিয়া */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* টপবার */}
-        <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-card/85 px-4 backdrop-blur-md sm:px-6">
+        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border bg-card/85 px-3 backdrop-blur-md sm:h-16 sm:gap-4 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -230,7 +270,7 @@ export function DashboardShell({
         </header>
 
         {/* পেজ বডি */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 print:p-0">{children}</main>
+        <main className="flex-1 p-3 sm:p-5 lg:p-8 print:p-0">{children}</main>
       </div>
     </div>
   );

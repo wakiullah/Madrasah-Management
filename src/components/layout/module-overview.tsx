@@ -28,7 +28,7 @@ export function ModuleOverview({
               <Sparkles className="h-3 w-3" />
               <span>{phase}</span>
             </div>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground">
+            <h1 className="mt-2 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
               {title}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
@@ -43,7 +43,7 @@ export function ModuleOverview({
         </Link>
       </div>
 
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-xs">
+      <div className="rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6">
         <h2 className="text-sm font-bold text-foreground">
           এই মডিউলে যা যা যুক্ত হচ্ছে:
         </h2>

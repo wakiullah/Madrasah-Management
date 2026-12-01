@@ -29,41 +29,43 @@ function SingleMarksheetCard({
   student: ComputedStudentResult;
 }) {
   const isGradeBased = exam.resultType === "GRADE";
+  const isDenseSubjects = student.subjects.length > 8;
 
   return (
-    <div className="rounded-2xl border-2 border-primary/30 bg-white p-6 text-slate-900 shadow-sm print:break-after-page print:rounded-none print:border-slate-800 print:shadow-none">
-      {/* প্রাতিষ্ঠানিক হেডার */}
-      <div className="border-b-2 border-teal-700 pb-4 text-center print:border-slate-800">
-        {institution.padTopText && (
-          <p className="text-xs font-medium text-teal-800">
-            {institution.padTopText}
+    <div className="rounded-2xl border-2 border-primary/30 bg-white p-4 text-slate-900 shadow-sm sm:p-6 print:box-border print:flex print:h-[296mm] print:max-h-[296mm] print:flex-col print:justify-between print:overflow-hidden print:break-inside-avoid print:break-after-page print:last:break-after-auto print:rounded-none print:border-2 print:border-slate-800 print:p-6 print:shadow-none">
+      <div>
+        {/* প্রাতিষ্ঠানিক হেডার */}
+        <div className="border-b-2 border-teal-700 pb-4 text-center print:border-slate-800 print:pb-2.5">
+          {institution.padTopText && (
+            <p className="text-xs font-medium text-teal-800">
+              {institution.padTopText}
+            </p>
+          )}
+          {institution.nameAr && (
+            <p dir="rtl" className="mt-0.5 text-base font-bold text-slate-800 print:text-sm">
+              {institution.nameAr}
+            </p>
+          )}
+          <h2 className="mt-1 text-2xl font-extrabold text-teal-900 print:text-xl print:text-black">
+            {institution.nameBn}
+          </h2>
+          <p className="text-xs text-slate-600">{institution.address}</p>
+          <div className="mt-2.5 inline-block rounded-full border border-teal-700 px-5 py-1 text-sm font-bold text-teal-900 print:mt-1.5 print:border-slate-800 print:px-4 print:py-0.5 print:text-xs print:text-black">
+            {isGradeBased ? "একাডেমিক ট্রান্সক্রিপ্ট / নম্বরপত্র" : "ফলাফল ও নম্বরপত্র"}
+          </div>
+          <p className="mt-1.5 text-xs font-semibold text-slate-700 print:mt-1 print:text-[11px]">
+            {exam.name} {exam.examDate ? `(${exam.examDate})` : ""} — শিক্ষাবর্ষ:{" "}
+            {institution.activeSession}
           </p>
-        )}
-        {institution.nameAr && (
-          <p dir="rtl" className="mt-0.5 text-base font-bold text-slate-800">
-            {institution.nameAr}
-          </p>
-        )}
-        <h2 className="mt-1 text-2xl font-extrabold text-teal-900 print:text-black">
-          {institution.nameBn}
-        </h2>
-        <p className="text-xs text-slate-600">{institution.address}</p>
-        <div className="mt-2.5 inline-block rounded-full border border-teal-700 px-5 py-1 text-sm font-bold text-teal-900 print:border-slate-800 print:text-black">
-          {isGradeBased ? "একাডেমিক ট্রান্সক্রিপ্ট / নম্বরপত্র" : "ফলাফল ও নম্বরপত্র"}
         </div>
-        <p className="mt-1.5 text-xs font-semibold text-slate-700">
-          {exam.name} {exam.examDate ? `(${exam.examDate})` : ""} — শিক্ষাবর্ষ:{" "}
-          {institution.activeSession}
-        </p>
-      </div>
 
-      {/* শিক্ষার্থীর তথ্য ও গ্রেডিং স্কেল */}
-      <div className="mt-5 grid gap-4 sm:grid-cols-12">
-        <div
-          className={`space-y-1.5 rounded-xl border border-slate-300 p-4 text-xs sm:text-sm ${
-            isGradeBased ? "sm:col-span-7" : "sm:col-span-12"
-          }`}
-        >
+        {/* শিক্ষার্থীর তথ্য ও গ্রেডিং স্কেল */}
+        <div className="mt-5 grid gap-4 sm:grid-cols-12 print:mt-3 print:grid-cols-12 print:gap-3">
+          <div
+            className={`space-y-1.5 rounded-xl border border-slate-300 p-4 text-xs sm:text-sm print:space-y-1 print:p-2.5 print:text-[11px] ${
+              isGradeBased ? "sm:col-span-7 print:col-span-7" : "sm:col-span-12 print:col-span-12"
+            }`}
+          >
           <div className="grid grid-cols-3 gap-2">
             <span className="font-medium text-slate-600">শিক্ষার্থীর নাম</span>
             <span className="col-span-2 font-bold text-slate-900">
@@ -97,7 +99,7 @@ function SingleMarksheetCard({
         </div>
 
         {isGradeBased && (
-          <div className="overflow-hidden rounded-xl border border-slate-300 text-[11px] sm:col-span-5">
+          <div className="overflow-hidden rounded-xl border border-slate-300 text-[11px] sm:col-span-5 print:col-span-5 print:text-[10px]">
             <table className="w-full border-collapse text-center">
               <thead>
                 <tr className="bg-slate-100 font-bold text-slate-800">
@@ -127,42 +129,48 @@ function SingleMarksheetCard({
       </div>
 
       {/* বিষয়ভিত্তিক নম্বর টেবিল */}
-      <div className="mt-5 overflow-x-auto">
-        <table className="w-full border-collapse text-left text-xs sm:text-sm">
+      <div className="mt-5 overflow-x-auto print:mt-3 print:overflow-visible">
+        <table
+          className={`w-full border-collapse text-left text-xs sm:text-sm ${
+            isDenseSubjects
+              ? "print:text-[10.5px] print:leading-tight"
+              : "print:text-xs"
+          }`}
+        >
           <thead>
             <tr className="bg-slate-100 font-bold text-slate-900">
-              <th className="border border-slate-400 px-3 py-2 text-center">ক্রম</th>
-              <th className="border border-slate-400 px-3 py-2">বিষয়ের নাম</th>
-              <th className="border border-slate-400 px-3 py-2 text-center">পূর্ণমান</th>
-              <th className="border border-slate-400 px-3 py-2 text-center">পাস নম্বর</th>
-              <th className="border border-slate-400 px-3 py-2 text-center">প্রাপ্ত নম্বর</th>
+              <th className={`border border-slate-400 px-3 py-2 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>ক্রম</th>
+              <th className={`border border-slate-400 px-3 py-2 ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>বিষয়ের নাম</th>
+              <th className={`border border-slate-400 px-3 py-2 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>পূর্ণমান</th>
+              <th className={`border border-slate-400 px-3 py-2 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>পাস নম্বর</th>
+              <th className={`border border-slate-400 px-3 py-2 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>প্রাপ্ত নম্বর</th>
               {isGradeBased ? (
                 <>
-                  <th className="border border-slate-400 px-3 py-2 text-center">লেটার গ্রেড</th>
-                  <th className="border border-slate-400 px-3 py-2 text-center">গ্রেড পয়েন্ট</th>
+                  <th className={`border border-slate-400 px-3 py-2 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>লেটার গ্রেড</th>
+                  <th className={`border border-slate-400 px-3 py-2 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>গ্রেড পয়েন্ট</th>
                 </>
               ) : (
-                <th className="border border-slate-400 px-3 py-2 text-center">অবস্থা</th>
+                <th className={`border border-slate-400 px-3 py-2 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>অবস্থা</th>
               )}
             </tr>
           </thead>
           <tbody>
             {student.subjects.map((sub, idx) => (
               <tr key={sub.subjectName}>
-                <td className="border border-slate-400 px-3 py-2 text-center">
+                <td className={`border border-slate-400 px-3 py-2 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>
                   {toBnDigits(idx + 1)}
                 </td>
-                <td className="border border-slate-400 px-3 py-2 font-medium">
+                <td className={`border border-slate-400 px-3 py-2 font-medium ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>
                   {sub.subjectName}
                 </td>
-                <td className="border border-slate-400 px-3 py-2 text-center">
+                <td className={`border border-slate-400 px-3 py-2 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>
                   {toBnDigits(sub.fullMarks)}
                 </td>
-                <td className="border border-slate-400 px-3 py-2 text-center">
+                <td className={`border border-slate-400 px-3 py-2 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>
                   {toBnDigits(sub.passMarks)}
                 </td>
                 <td
-                  className={`border border-slate-400 px-3 py-2 text-center font-bold ${
+                  className={`border border-slate-400 px-3 py-2 text-center font-bold ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"} ${
                     !sub.isPassed ? "text-red-700" : "text-slate-900"
                   }`}
                 >
@@ -171,19 +179,19 @@ function SingleMarksheetCard({
                 {isGradeBased ? (
                   <>
                     <td
-                      className={`border border-slate-400 px-3 py-2 text-center font-bold ${
+                      className={`border border-slate-400 px-3 py-2 text-center font-bold ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"} ${
                         !sub.isPassed ? "text-red-700" : ""
                       }`}
                     >
                       {sub.letterGrade}
                     </td>
-                    <td className="border border-slate-400 px-3 py-2 text-center">
+                    <td className={`border border-slate-400 px-3 py-2 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>
                       {toBnDigits(sub.gradePoint.toFixed(2))}
                     </td>
                   </>
                 ) : (
                   <td
-                    className={`border border-slate-400 px-3 py-2 text-center font-semibold ${
+                    className={`border border-slate-400 px-3 py-2 text-center font-semibold ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"} ${
                       sub.isPassed ? "text-emerald-700" : "text-red-700"
                     }`}
                   >
@@ -197,29 +205,29 @@ function SingleMarksheetCard({
             <tr className="bg-slate-50 font-bold">
               <td
                 colSpan={2}
-                className="border border-slate-400 px-3 py-2.5 text-right"
+                className={`border border-slate-400 px-3 py-2.5 text-right ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}
               >
                 সর্বমোট
               </td>
-              <td className="border border-slate-400 px-3 py-2.5 text-center">
+              <td className={`border border-slate-400 px-3 py-2.5 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>
                 {toBnDigits(student.totalFullMarks)}
               </td>
-              <td className="border border-slate-400 px-3 py-2.5 text-center">—</td>
-              <td className="border border-slate-400 px-3 py-2.5 text-center text-teal-900">
+              <td className={`border border-slate-400 px-3 py-2.5 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>—</td>
+              <td className={`border border-slate-400 px-3 py-2.5 text-center text-teal-900 ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>
                 {toBnDigits(student.totalObtained)} ({toBnDigits(student.percentage)}%)
               </td>
               {isGradeBased ? (
                 <>
-                  <td className="border border-slate-400 px-3 py-2.5 text-center">
+                  <td className={`border border-slate-400 px-3 py-2.5 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>
                     {student.letterGrade}
                   </td>
-                  <td className="border border-slate-400 px-3 py-2.5 text-center">
+                  <td className={`border border-slate-400 px-3 py-2.5 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>
                     GPA: {toBnDigits(student.gpa.toFixed(2))}
                   </td>
                 </>
               ) : (
                 <td
-                  className={`border border-slate-400 px-3 py-2.5 text-center ${
+                  className={`border border-slate-400 px-3 py-2.5 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"} ${
                     student.isPassed ? "text-emerald-700" : "text-red-700"
                   }`}
                 >
@@ -232,7 +240,7 @@ function SingleMarksheetCard({
       </div>
 
       {/* ফলাফল সারসংক্ষেপ */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-800">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-800 print:mt-2.5 print:py-2">
         <span>
           চূড়ান্ত ফলাফল:{" "}
           <strong
@@ -254,8 +262,10 @@ function SingleMarksheetCard({
         </span>
       </div>
 
+      </div>
+
       {/* স্বাক্ষর */}
-      <div className="mt-14 flex items-end justify-between px-4 text-xs text-slate-700">
+      <div className="mt-8 flex flex-wrap items-end justify-between gap-4 px-1 text-xs text-slate-700 sm:mt-14 sm:px-4 print:mt-6 print:flex-nowrap print:px-4">
         <div className="border-t border-slate-500 pt-1 text-center">
           <p className="font-semibold">অভিভাবকের স্বাক্ষর</p>
         </div>
@@ -285,16 +295,33 @@ export function IndividualMarksheet({
   const activeStudent =
     results.find((r) => r.studentId === selectedStudentId) ?? results[0];
 
+  function printWithTitle(title: string, onDone?: () => void) {
+    const prevTitle = document.title;
+    document.title = title.replace(/[\\/:*?"<>|]/g, "-");
+    window.addEventListener(
+      "afterprint",
+      () => {
+        document.title = prevTitle;
+        onDone?.();
+      },
+      { once: true }
+    );
+    window.print();
+  }
+
   function handlePrintSingle() {
     setPrintAllMode(false);
-    setTimeout(() => window.print(), 50);
+    const title = activeStudent
+      ? `${activeStudent.name} (রোল ${activeStudent.roll}) - ${exam.className} - ${exam.name}`
+      : `${exam.className} - ${exam.name} - মার্কশিট`;
+    setTimeout(() => printWithTitle(title), 50);
   }
 
   function handlePrintAll() {
     setPrintAllMode(true);
+    const title = `${exam.className} - ${exam.name} - সকল মার্কশিট`;
     setTimeout(() => {
-      window.print();
-      setPrintAllMode(false);
+      printWithTitle(title, () => setPrintAllMode(false));
     }, 100);
   }
 
@@ -317,7 +344,7 @@ export function IndividualMarksheet({
           <select
             value={activeStudent?.studentId ?? ""}
             onChange={(e) => onSelectStudent(e.target.value)}
-            className="h-10 min-w-60 rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground focus:border-primary focus:outline-none"
+            className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground focus:border-primary focus:outline-none sm:w-auto sm:min-w-60"
           >
             {results.map((r) => (
               <option key={r.studentId} value={r.studentId}>
@@ -353,7 +380,7 @@ export function IndividualMarksheet({
 
       {/* মার্কশিট প্রিভিউ / প্রিন্ট এরিয়া */}
       {printAllMode ? (
-        <div className="space-y-8">
+        <div className="space-y-8 print:space-y-0">
           {results.map((student) => (
             <SingleMarksheetCard
               key={student.studentId}

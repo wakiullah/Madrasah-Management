@@ -196,7 +196,7 @@ export function TeacherWorkloadPanel({
               <select
                 value={activeTeacher?.teacherId ?? ""}
                 onChange={(e) => setSelectedTeacherKey(e.target.value)}
-                className="h-9 min-w-52 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground focus:border-primary focus:outline-none"
+                className="h-9 w-full rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground focus:border-primary focus:outline-none sm:w-auto sm:min-w-52"
               >
                 {workloadRows.map((t) => (
                   <option key={t.teacherId} value={t.teacherId}>
