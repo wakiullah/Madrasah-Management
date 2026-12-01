@@ -10,6 +10,7 @@ import {
   Zap,
   Award,
   Calculator,
+  Pencil,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -53,6 +54,7 @@ export function QuickResultsWorkspace({
     useState<ResultType | null>(null);
   const [selectedStudentId, setSelectedStudentId] = useState<string>("");
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [editingExam, setEditingExam] = useState<QuickExamItem | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{
     type: "success" | "error";
@@ -308,7 +310,10 @@ export function QuickResultsWorkspace({
 
         <button
           type="button"
-          onClick={() => setIsCreateModalOpen(true)}
+          onClick={() => {
+            setEditingExam(null);
+            setIsCreateModalOpen(true);
+          }}
           className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
         >
           <Plus className="h-4 w-4" />
@@ -369,12 +374,25 @@ export function QuickResultsWorkspace({
         </div>
 
         {activeExam && (
-          <div className="w-full sm:w-auto">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingExam(activeExam);
+                setIsCreateModalOpen(true);
+              }}
+              disabled={isPending}
+              className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground hover:bg-secondary sm:flex-none cursor-pointer"
+              title="পরীক্ষা ও বিষয় সম্পাদনা করুন"
+            >
+              <Pencil className="h-3.5 w-3.5 text-primary" />
+              <span>সম্পাদনা / বিষয়</span>
+            </button>
             <button
               type="button"
               onClick={handleDeleteExam}
               disabled={isPending}
-              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 text-xs font-semibold text-destructive hover:bg-destructive/20 sm:w-auto cursor-pointer"
+              className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 text-xs font-semibold text-destructive hover:bg-destructive/20 sm:flex-none cursor-pointer"
               title="পরীক্ষা মুছুন"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -519,7 +537,11 @@ export function QuickResultsWorkspace({
       <CreateQuickExamModal
         isOpen={isCreateModalOpen}
         classSuggestions={data.classSuggestions}
-        onClose={() => setIsCreateModalOpen(false)}
+        editingExam={editingExam}
+        onClose={() => {
+          setIsCreateModalOpen(false);
+          setEditingExam(null);
+        }}
         onCreated={(newExam) => {
           setExams((prev) => [newExam, ...prev]);
           setSelectedClassFilter("ALL");
@@ -527,6 +549,40 @@ export function QuickResultsWorkspace({
           setResultModeOverride(null);
           setActiveTab("entry");
           setSaveFeedback(null);
+        }}
+        onUpdated={(updatedExam, renamedSubjects) => {
+          setExams((prev) =>
+            prev.map((e) => (e.id === updatedExam.id ? updatedExam : e))
+          );
+
+          const renameMap = new Map<string, string>();
+          for (const r of renamedSubjects) {
+            renameMap.set(r.from, r.to);
+          }
+          const validSubjectNames = new Set(
+            updatedExam.subjects.map((s) => s.name)
+          );
+
+          setEntriesByExam((prev) => {
+            const current = prev[updatedExam.id] ?? [];
+            return {
+              ...prev,
+              [updatedExam.id]: current.map((entry) => ({
+                ...entry,
+                marks: entry.marks
+                  .map((m) => ({
+                    ...m,
+                    subjectName: renameMap.get(m.subjectName) ?? m.subjectName,
+                  }))
+                  .filter((m) => validSubjectNames.has(m.subjectName)),
+              })),
+            };
+          });
+
+          setSaveFeedback({
+            type: "success",
+            text: "পরীক্ষা ও বিষয়সমূহ সফলভাবে হালনাগাদ হয়েছে।",
+          });
         }}
       />
     </div>

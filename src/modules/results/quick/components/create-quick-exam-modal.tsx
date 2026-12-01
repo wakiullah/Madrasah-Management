@@ -1,16 +1,28 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { X, Plus, Trash2, Loader2, Zap } from "lucide-react";
 import type { ExamSubject } from "../../grading";
-import { createQuickExamAction } from "../quick-result.actions";
+import {
+  createQuickExamAction,
+  updateQuickExamAction,
+} from "../quick-result.actions";
 import type { QuickExamItem } from "../quick-result.service";
+
+interface EditableSubject extends ExamSubject {
+  originalName?: string;
+}
 
 interface CreateQuickExamModalProps {
   isOpen: boolean;
   classSuggestions: string[];
+  editingExam?: QuickExamItem | null;
   onClose: () => void;
   onCreated: (exam: QuickExamItem) => void;
+  onUpdated?: (
+    exam: QuickExamItem,
+    renamedSubjects: { from: string; to: string }[]
+  ) => void;
 }
 
 const PRESET_SUBJECTS: ExamSubject[] = [
@@ -25,19 +37,49 @@ const PRESET_SUBJECTS: ExamSubject[] = [
 export function CreateQuickExamModal({
   isOpen,
   classSuggestions,
+  editingExam = null,
   onClose,
   onCreated,
+  onUpdated,
 }: CreateQuickExamModalProps) {
+  const isEditing = Boolean(editingExam);
   const [className, setClassName] = useState(classSuggestions[0] ?? "");
   const [name, setName] = useState("");
   const [examDate, setExamDate] = useState("");
-  const [subjects, setSubjects] = useState<ExamSubject[]>([
+  const [subjects, setSubjects] = useState<EditableSubject[]>([
     { name: "বাংলা", fullMarks: 100, passMarks: 33 },
     { name: "ইংরেজি", fullMarks: 100, passMarks: 33 },
     { name: "গণিত", fullMarks: 100, passMarks: 33 },
   ]);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setError(null);
+    if (editingExam) {
+      setClassName(editingExam.className);
+      setName(editingExam.name);
+      setExamDate(editingExam.examDate);
+      setSubjects(
+        editingExam.subjects.map((s) => ({
+          name: s.name,
+          fullMarks: s.fullMarks,
+          passMarks: s.passMarks,
+          originalName: s.name,
+        }))
+      );
+    } else {
+      setClassName(classSuggestions[0] ?? "");
+      setName("");
+      setExamDate("");
+      setSubjects([
+        { name: "বাংলা", fullMarks: 100, passMarks: 33 },
+        { name: "ইংরেজি", fullMarks: 100, passMarks: 33 },
+        { name: "গণিত", fullMarks: 100, passMarks: 33 },
+      ]);
+    }
+  }, [isOpen, editingExam, classSuggestions]);
 
   if (!isOpen) return null;
 
@@ -76,6 +118,7 @@ export function CreateQuickExamModal({
         name: s.name.trim(),
         fullMarks: Number(s.fullMarks) || 100,
         passMarks: Number(s.passMarks) || 0,
+        originalName: s.originalName,
       }))
       .filter((s) => s.name.length > 0);
 
@@ -93,11 +136,43 @@ export function CreateQuickExamModal({
     }
 
     startTransition(async () => {
+      if (editingExam) {
+        const renamedSubjects = cleanedSubjects
+          .filter((s) => s.originalName && s.originalName !== s.name)
+          .map((s) => ({ from: s.originalName!, to: s.name }));
+
+        const res = await updateQuickExamAction({
+          id: editingExam.id,
+          className: className.trim(),
+          name: name.trim(),
+          examDate: examDate.trim(),
+          subjects: cleanedSubjects.map(({ name: n, fullMarks, passMarks }) => ({
+            name: n,
+            fullMarks,
+            passMarks,
+          })),
+          renamedSubjects,
+        });
+
+        if (!res.success || !res.exam) {
+          setError(res.message);
+          return;
+        }
+
+        onUpdated?.(res.exam, renamedSubjects);
+        onClose();
+        return;
+      }
+
       const res = await createQuickExamAction({
         className: className.trim(),
         name: name.trim(),
         examDate: examDate.trim(),
-        subjects: cleanedSubjects,
+        subjects: cleanedSubjects.map(({ name: n, fullMarks, passMarks }) => ({
+          name: n,
+          fullMarks,
+          passMarks,
+        })),
       });
 
       if (!res.success || !res.exam) {
@@ -122,10 +197,14 @@ export function CreateQuickExamModal({
             </div>
             <div>
               <h2 className="text-lg font-bold text-foreground">
-                নতুন কুইক পরীক্ষা তৈরি করুন
+                {isEditing
+                  ? "কুইক পরীক্ষা ও বিষয় সম্পাদনা"
+                  : "নতুন কুইক পরীক্ষা তৈরি করুন"}
               </h2>
               <p className="text-xs text-muted-foreground">
-                শিক্ষার্থী আগে যুক্ত না করেই সরাসরি নাম-রোল দিয়ে ফলাফল তৈরি করুন
+                {isEditing
+                  ? "পরীক্ষার নাম, শ্রেণি এবং নতুন বিষয় যোগ/পরিবর্তন বা রিমুভ করুন"
+                  : "শিক্ষার্থী আগে যুক্ত না করেই সরাসরি নাম-রোল দিয়ে ফলাফল তৈরি করুন"}
               </p>
             </div>
           </div>
@@ -307,7 +386,9 @@ export function CreateQuickExamModal({
               className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-xs hover:opacity-90 disabled:opacity-60 cursor-pointer"
             >
               {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>পরীক্ষা তৈরি করুন</span>
+              <span>
+                {isEditing ? "পরিবর্তন সংরক্ষণ করুন" : "পরীক্ষা তৈরি করুন"}
+              </span>
             </button>
           </div>
         </form>

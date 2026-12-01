@@ -115,6 +115,186 @@ export async function createQuickExamAction(
   }
 }
 
+const updateQuickExamSchema = z.object({
+  id: z.string().min(1),
+  className: z.string().trim().min(1, "শ্রেণির নাম লিখুন"),
+  name: z.string().trim().min(2, "পরীক্ষার নাম লিখুন"),
+  examDate: z.string().trim().optional().default(""),
+  subjects: z
+    .array(quickSubjectSchema)
+    .min(1, "কমপক্ষে একটি বিষয় যুক্ত করুন"),
+  renamedSubjects: z
+    .array(
+      z.object({
+        from: z.string(),
+        to: z.string(),
+      })
+    )
+    .optional()
+    .default([]),
+});
+
+export async function updateQuickExamAction(
+  payload: z.input<typeof updateQuickExamSchema>
+): Promise<QuickExamActionResult> {
+  const parsed = updateQuickExamSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: parsed.error.issues[0]?.message || "তথ্য সঠিক নয়।",
+    };
+  }
+
+  const seenNames = new Set<string>();
+  for (const sub of parsed.data.subjects) {
+    if (sub.passMarks > sub.fullMarks) {
+      return {
+        success: false,
+        message: `"${sub.name}" বিষয়ের পাস নম্বর পূর্ণমানের চেয়ে বেশি হতে পারবে না।`,
+      };
+    }
+    if (seenNames.has(sub.name)) {
+      return {
+        success: false,
+        message: `"${sub.name}" বিষয়টি একাধিকবার দেওয়া হয়েছে। প্রতিটি বিষয়ের নাম আলাদা হতে হবে।`,
+      };
+    }
+    seenNames.add(sub.name);
+  }
+
+  if (!isDatabaseConfigured()) {
+    return {
+      success: true,
+      message: "প্রিভিউ মোডে পরীক্ষা হালনাগাদ হয়েছে।",
+      exam: {
+        id: parsed.data.id,
+        className: parsed.data.className,
+        name: parsed.data.name,
+        resultType: "GRADE",
+        subjects: parsed.data.subjects,
+        examDate: parsed.data.examDate,
+      },
+    };
+  }
+
+  try {
+    await connectDB();
+    const institution = await getActiveInstitution();
+
+    const updated = await QuickExam.findOneAndUpdate(
+      { _id: parsed.data.id, institutionId: institution.id },
+      {
+        $set: {
+          className: parsed.data.className,
+          name: parsed.data.name,
+          examDate: parsed.data.examDate,
+          subjects: parsed.data.subjects,
+        },
+      },
+      { new: true }
+    );
+
+    if (!updated) {
+      return {
+        success: false,
+        message: "পরীক্ষাটি খুঁজে পাওয়া যায়নি।",
+      };
+    }
+
+    // বিদ্যমান শিক্ষার্থীদের নম্বরে রিনেম ও পুনঃহিসাব প্রয়োগ
+    const renameMap = new Map<string, string>();
+    for (const r of parsed.data.renamedSubjects) {
+      if (r.from && r.to && r.from !== r.to) {
+        renameMap.set(r.from, r.to);
+      }
+    }
+
+    const existingEntries = await QuickResultEntry.find({
+      institutionId: institution.id,
+      quickExamId: updated._id,
+    });
+
+    if (existingEntries.length > 0) {
+      const bulkOps = existingEntries.map((entry) => {
+        const mappedMarks = entry.marks.map((m) => ({
+          subjectName: renameMap.get(m.subjectName) ?? m.subjectName,
+          obtained: m.obtained,
+          isAbsent: m.isAbsent,
+        }));
+
+        const computed = computeStudentResult(
+          {
+            id: entry._id.toString(),
+            roll: entry.roll,
+            name: entry.studentName,
+            fatherName: entry.fatherName ?? "",
+            section: entry.section ?? "",
+          },
+          parsed.data.subjects,
+          mappedMarks
+        );
+
+        return {
+          updateOne: {
+            filter: { _id: entry._id },
+            update: {
+              $set: {
+                marks: computed.subjects.map((s) => ({
+                  subjectName: s.subjectName,
+                  obtained: s.obtained,
+                  isAbsent: s.isAbsent,
+                })),
+                totalObtained: computed.totalObtained,
+                totalFullMarks: computed.totalFullMarks,
+                percentage: computed.percentage,
+                gpa: computed.gpa,
+                letterGrade: computed.letterGrade,
+                isPassed: computed.isPassed,
+              },
+            },
+          },
+        };
+      });
+
+      await QuickResultEntry.bulkWrite(
+        bulkOps as unknown as Parameters<typeof QuickResultEntry.bulkWrite>[0]
+      );
+    }
+
+    revalidatePath("/results/quick");
+
+    return {
+      success: true,
+      message: "পরীক্ষা ও বিষয়সমূহ সফলভাবে হালনাগাদ হয়েছে।",
+      exam: {
+        id: updated._id.toString(),
+        className: updated.className,
+        name: updated.name,
+        resultType: updated.resultType,
+        subjects: updated.subjects.map((s) => ({
+          name: s.name,
+          fullMarks: s.fullMarks,
+          passMarks: s.passMarks,
+        })),
+        examDate: updated.examDate ?? "",
+      },
+    };
+  } catch (err: unknown) {
+    const mongoErr = err as { code?: number };
+    if (mongoErr?.code === 11000) {
+      return {
+        success: false,
+        message: "এই শ্রেণিতে একই নামে আরেকটি কুইক পরীক্ষা ইতিমধ্যে রয়েছে।",
+      };
+    }
+    console.error("Update quick exam error:", err);
+    return {
+      success: false,
+      message: "পরীক্ষা হালনাগাদ করা যায়নি। পুনরায় চেষ্টা করুন।",
+    };
+  }
+}
+
 export async function deleteQuickExamAction(
   quickExamId: string
 ): Promise<{ success: boolean; message: string }> {

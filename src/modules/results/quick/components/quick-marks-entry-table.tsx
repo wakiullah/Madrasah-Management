@@ -549,19 +549,19 @@ export function QuickMarksEntryTable({
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-border bg-secondary/60 text-muted-foreground">
-                <th className="sticky left-0 z-20 w-[76px] min-w-[76px] bg-secondary/95 px-2.5 py-3 text-center font-semibold backdrop-blur-xs">
+                <th className="w-[56px] min-w-[56px] bg-secondary/95 px-2 py-3 text-center font-semibold md:sticky md:left-0 md:z-20 md:w-[76px] md:min-w-[76px] md:px-2.5 md:backdrop-blur-xs">
                   রোল *
                 </th>
-                <th className="sticky left-[76px] z-20 min-w-[180px] border-r border-border bg-secondary/95 px-3 py-3 font-semibold backdrop-blur-xs">
+                <th className="min-w-[135px] border-r border-border bg-secondary/95 px-2.5 py-3 font-semibold md:sticky md:left-[76px] md:z-20 md:min-w-[180px] md:px-3 md:backdrop-blur-xs">
                   শিক্ষার্থীর নাম *
                 </th>
-                <th className="min-w-[140px] px-3 py-3 font-semibold">
+                <th className="min-w-[120px] px-2.5 py-3 font-semibold md:min-w-[140px] md:px-3">
                   পিতার নাম (ঐচ্ছিক)
                 </th>
                 {exam.subjects.map((sub) => (
                   <th
                     key={sub.name}
-                    className="min-w-[105px] px-2.5 py-3 text-center font-semibold"
+                    className="min-w-[88px] px-2 py-3 text-center font-semibold md:min-w-[105px] md:px-2.5"
                   >
                     <div className="truncate max-w-[120px] mx-auto" title={sub.name}>
                       {sub.name}
@@ -600,7 +600,7 @@ export function QuickMarksEntryTable({
                     key={row.id}
                     className="group transition-colors hover:bg-secondary/20"
                   >
-                    <td className="sticky left-0 z-10 bg-card px-2.5 py-2.5 group-hover:bg-secondary/20">
+                    <td className="bg-card px-2 py-2.5 group-hover:bg-secondary/20 md:sticky md:left-0 md:z-10 md:px-2.5">
                       <input
                         type="number"
                         min={1}
@@ -612,13 +612,13 @@ export function QuickMarksEntryTable({
                           })
                         }
                         className={cn(
-                          "h-9 w-full rounded-lg border border-input bg-background px-2 text-center text-xs font-bold focus:border-primary focus:outline-none",
+                          "h-9 w-full rounded-lg border border-input bg-background px-1.5 text-center text-xs font-bold focus:border-primary focus:outline-none md:px-2",
                           NO_SPINNER_CLASS
                         )}
                       />
                     </td>
 
-                    <td className="sticky left-[76px] z-10 border-r border-border bg-card px-3 py-2.5 group-hover:bg-secondary/20">
+                    <td className="border-r border-border bg-card px-2.5 py-2.5 group-hover:bg-secondary/20 md:sticky md:left-[76px] md:z-10 md:px-3">
                       <input
                         ref={(el) => {
                           nameRefs.current[row.id] = el;
@@ -697,7 +697,7 @@ export function QuickMarksEntryTable({
                                 }
                               }}
                               className={cn(
-                                "h-9 w-20 rounded-lg border bg-background px-2 text-center text-xs font-bold focus:border-primary focus:outline-none disabled:opacity-40",
+                                "h-9 w-16 rounded-lg border bg-background px-1.5 text-center text-xs font-bold focus:border-primary focus:outline-none disabled:opacity-40 md:w-20 md:px-2",
                                 showFailHint
                                   ? "border-destructive/60 text-destructive"
                                   : "border-input text-foreground",
