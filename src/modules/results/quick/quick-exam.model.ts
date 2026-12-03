@@ -5,6 +5,8 @@ const quickSubjectSchema = new Schema(
     name: { type: String, required: true, trim: true },
     fullMarks: { type: Number, required: true, min: 1, default: 100 },
     passMarks: { type: Number, required: true, min: 0, default: 33 },
+    groupName: { type: String, trim: true, default: "" },
+    isOptional: { type: Boolean, default: false },
   },
   { _id: false }
 );

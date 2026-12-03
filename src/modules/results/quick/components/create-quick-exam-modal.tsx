@@ -5,7 +5,7 @@ import { X, Plus, Trash2, Loader2, Zap } from "lucide-react";
 import type { ExamSubject } from "../../grading";
 import {
   createQuickExamAction,
-  updateQuickExamAction,
+  upsertQuickClassExamAction,
 } from "../quick-result.actions";
 import type { QuickExamItem } from "../quick-result.service";
 
@@ -32,6 +32,36 @@ const PRESET_SUBJECTS: ExamSubject[] = [
   { name: "বিজ্ঞান", fullMarks: 100, passMarks: 33 },
   { name: "ইসলাম ও নৈতিক শিক্ষা", fullMarks: 100, passMarks: 33 },
   { name: "আরবি ও কুরআন", fullMarks: 100, passMarks: 33 },
+];
+
+const DAKHIL_PRESET_SUBJECTS: EditableSubject[] = [
+  { name: "বাংলা ১ম পত্র", fullMarks: 100, passMarks: 33, groupName: "বাংলা", isOptional: false },
+  { name: "বাংলা ২য় পত্র", fullMarks: 100, passMarks: 33, groupName: "বাংলা", isOptional: false },
+  { name: "ইংরেজি ১ম পত্র", fullMarks: 100, passMarks: 33, groupName: "ইংরেজি", isOptional: false },
+  { name: "ইংরেজি ২য় পত্র", fullMarks: 100, passMarks: 33, groupName: "ইংরেজি", isOptional: false },
+  { name: "কুরআন মাজীদ ও তাজভীদ", fullMarks: 100, passMarks: 33, groupName: "", isOptional: false },
+  { name: "হাদিস শরীফ", fullMarks: 100, passMarks: 33, groupName: "", isOptional: false },
+  { name: "আরবি ১ম পত্র", fullMarks: 100, passMarks: 33, groupName: "", isOptional: false },
+  { name: "আরবি ২য় পত্র", fullMarks: 100, passMarks: 33, groupName: "", isOptional: false },
+  { name: "আকাইদ ও ফিকহ", fullMarks: 100, passMarks: 33, groupName: "", isOptional: false },
+  { name: "গণিত", fullMarks: 100, passMarks: 33, groupName: "", isOptional: false },
+  { name: "তথ্য ও যোগাযোগ প্রযুক্তি", fullMarks: 50, passMarks: 17, groupName: "", isOptional: false },
+  { name: "উচ্চতর গণিত / কৃষি (৪র্থ)", fullMarks: 100, passMarks: 33, groupName: "", isOptional: true },
+];
+
+const ALIM_PRESET_SUBJECTS: EditableSubject[] = [
+  { name: "বাংলা ১ম পত্র", fullMarks: 100, passMarks: 33, groupName: "বাংলা", isOptional: false },
+  { name: "বাংলা ২য় পত্র", fullMarks: 100, passMarks: 33, groupName: "বাংলা", isOptional: false },
+  { name: "ইংরেজি ১ম পত্র", fullMarks: 100, passMarks: 33, groupName: "ইংরেজি", isOptional: false },
+  { name: "ইংরেজি ২য় পত্র", fullMarks: 100, passMarks: 33, groupName: "ইংরেজি", isOptional: false },
+  { name: "কুরআন মাজীদ", fullMarks: 100, passMarks: 33, groupName: "", isOptional: false },
+  { name: "হাদিস ও উসুলুল হাদিস", fullMarks: 100, passMarks: 33, groupName: "", isOptional: false },
+  { name: "আরবি ১ম পত্র", fullMarks: 100, passMarks: 33, groupName: "আরবি", isOptional: false },
+  { name: "আরবি ২য় পত্র", fullMarks: 100, passMarks: 33, groupName: "আরবি", isOptional: false },
+  { name: "আল-ফিকহ ১ম পত্র", fullMarks: 100, passMarks: 33, groupName: "ফিকহ", isOptional: false },
+  { name: "আল-ফিকহ ২য় পত্র", fullMarks: 100, passMarks: 33, groupName: "ফিকহ", isOptional: false },
+  { name: "তথ্য ও যোগাযোগ প্রযুক্তি", fullMarks: 100, passMarks: 33, groupName: "", isOptional: false },
+  { name: "অতিরিক্ত / ৪র্থ বিষয়", fullMarks: 100, passMarks: 33, groupName: "", isOptional: true },
 ];
 
 export function CreateQuickExamModal({
@@ -66,6 +96,8 @@ export function CreateQuickExamModal({
           name: s.name,
           fullMarks: s.fullMarks,
           passMarks: s.passMarks,
+          groupName: s.groupName ?? "",
+          isOptional: Boolean(s.isOptional),
           originalName: s.name,
         }))
       );
@@ -118,6 +150,8 @@ export function CreateQuickExamModal({
         name: s.name.trim(),
         fullMarks: Number(s.fullMarks) || 100,
         passMarks: Number(s.passMarks) || 0,
+        groupName: s.groupName?.trim() || "",
+        isOptional: Boolean(s.isOptional),
         originalName: s.originalName,
       }))
       .filter((s) => s.name.length > 0);
@@ -141,16 +175,20 @@ export function CreateQuickExamModal({
           .filter((s) => s.originalName && s.originalName !== s.name)
           .map((s) => ({ from: s.originalName!, to: s.name }));
 
-        const res = await updateQuickExamAction({
+        const res = await upsertQuickClassExamAction({
           id: editingExam.id,
           className: className.trim(),
           name: name.trim(),
           examDate: examDate.trim(),
-          subjects: cleanedSubjects.map(({ name: n, fullMarks, passMarks }) => ({
-            name: n,
-            fullMarks,
-            passMarks,
-          })),
+          subjects: cleanedSubjects.map(
+            ({ name: n, fullMarks, passMarks, groupName, isOptional }) => ({
+              name: n,
+              fullMarks,
+              passMarks,
+              groupName,
+              isOptional,
+            })
+          ),
           renamedSubjects,
         });
 
@@ -168,11 +206,15 @@ export function CreateQuickExamModal({
         className: className.trim(),
         name: name.trim(),
         examDate: examDate.trim(),
-        subjects: cleanedSubjects.map(({ name: n, fullMarks, passMarks }) => ({
-          name: n,
-          fullMarks,
-          passMarks,
-        })),
+        subjects: cleanedSubjects.map(
+          ({ name: n, fullMarks, passMarks, groupName, isOptional }) => ({
+            name: n,
+            fullMarks,
+            passMarks,
+            groupName,
+            isOptional,
+          })
+        ),
       });
 
       if (!res.success || !res.exam) {
@@ -289,7 +331,31 @@ export function CreateQuickExamModal({
               </button>
             </div>
 
-            {/* কুইক প্রিসেট */}
+            {/* বোর্ড ও কুইক প্রিসেট */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-muted-foreground">
+                বোর্ড প্রিসেট:
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setSubjects(DAKHIL_PRESET_SUBJECTS.map((s) => ({ ...s })))
+                }
+                className="rounded-md border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary hover:bg-primary/20 cursor-pointer"
+              >
+                দাখিল (৯ম–১০ম)
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSubjects(ALIM_PRESET_SUBJECTS.map((s) => ({ ...s })))
+                }
+                className="rounded-md border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary hover:bg-primary/20 cursor-pointer"
+              >
+                আলিম (১ম–২য় বর্ষ)
+              </button>
+            </div>
+
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] text-muted-foreground">
                 দ্রুত যোগ:
@@ -306,66 +372,107 @@ export function CreateQuickExamModal({
               ))}
             </div>
 
+            <datalist id="quick-group-suggestions">
+              <option value="বাংলা" />
+              <option value="ইংরেজি" />
+              <option value="আরবি" />
+              <option value="ফিকহ" />
+              <option value="কুরআন ও হাদিস" />
+            </datalist>
+
             <div className="space-y-2 pt-1">
               {subjects.map((sub, idx) => (
                 <div
                   key={idx}
-                  className="grid grid-cols-12 items-center gap-2"
+                  className="rounded-xl border border-border/70 bg-background/60 p-2"
                 >
-                  <div className="col-span-6">
-                    <input
-                      type="text"
-                      value={sub.name}
-                      onChange={(e) =>
-                        updateSubject(idx, { name: e.target.value })
-                      }
-                      placeholder="বিষয়ের নাম"
-                      className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-xs focus:border-primary focus:outline-none"
-                      required
-                    />
+                  <div className="grid grid-cols-12 items-center gap-2">
+                    <div className="col-span-6">
+                      <input
+                        type="text"
+                        value={sub.name}
+                        onChange={(e) =>
+                          updateSubject(idx, { name: e.target.value })
+                        }
+                        placeholder="বিষয়ের নাম"
+                        className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-xs focus:border-primary focus:outline-none"
+                        required
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      <input
+                        type="number"
+                        min={1}
+                        value={sub.fullMarks}
+                        onChange={(e) =>
+                          updateSubject(idx, {
+                            fullMarks: Number(e.target.value),
+                          })
+                        }
+                        title="পূর্ণমান"
+                        placeholder="পূর্ণমান"
+                        className="h-9 w-full rounded-lg border border-input bg-background px-2 text-center text-xs focus:border-primary focus:outline-none"
+                        required
+                      />
+                    </div>
+                    <div className="col-span-3">
+                      <input
+                        type="number"
+                        min={0}
+                        value={sub.passMarks}
+                        onChange={(e) =>
+                          updateSubject(idx, {
+                            passMarks: Number(e.target.value),
+                          })
+                        }
+                        title="পাস নম্বর"
+                        placeholder="পাস নম্বর"
+                        className="h-9 w-full rounded-lg border border-input bg-background px-2 text-center text-xs focus:border-primary focus:outline-none"
+                        required
+                      />
+                    </div>
+                    <div className="col-span-1 text-right">
+                      <button
+                        type="button"
+                        onClick={() => removeSubjectRow(idx)}
+                        disabled={subjects.length <= 1}
+                        className="rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-40 cursor-pointer"
+                        title="বিষয় মুছুন"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="col-span-2">
-                    <input
-                      type="number"
-                      min={1}
-                      value={sub.fullMarks}
-                      onChange={(e) =>
-                        updateSubject(idx, {
-                          fullMarks: Number(e.target.value),
-                        })
-                      }
-                      title="পূর্ণমান"
-                      placeholder="পূর্ণমান"
-                      className="h-9 w-full rounded-lg border border-input bg-background px-2 text-center text-xs focus:border-primary focus:outline-none"
-                      required
-                    />
-                  </div>
-                  <div className="col-span-3">
-                    <input
-                      type="number"
-                      min={0}
-                      value={sub.passMarks}
-                      onChange={(e) =>
-                        updateSubject(idx, {
-                          passMarks: Number(e.target.value),
-                        })
-                      }
-                      title="পাস নম্বর"
-                      placeholder="পাস নম্বর"
-                      className="h-9 w-full rounded-lg border border-input bg-background px-2 text-center text-xs focus:border-primary focus:outline-none"
-                      required
-                    />
-                  </div>
-                  <div className="col-span-1 text-right">
-                    <button
-                      type="button"
-                      onClick={() => removeSubjectRow(idx)}
-                      disabled={subjects.length <= 1}
-                      className="rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-40 cursor-pointer"
-                      title="বিষয় মুছুন"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+
+                  {/* সংযুক্ত গ্রুপ ও ৪র্থ বিষয় অপশন */}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                    <div className="flex flex-1 items-center gap-1.5 min-w-[160px]">
+                      <span className="shrink-0 text-[10px] font-medium text-muted-foreground">
+                        সংযুক্ত গ্রুপ:
+                      </span>
+                      <input
+                        type="text"
+                        list="quick-group-suggestions"
+                        value={sub.groupName ?? ""}
+                        onChange={(e) =>
+                          updateSubject(idx, { groupName: e.target.value })
+                        }
+                        placeholder="যেমন: বাংলা (ঐচ্ছিক)"
+                        className="h-7 w-full rounded-md border border-input bg-background px-2 text-[11px] focus:border-primary focus:outline-none"
+                      />
+                    </div>
+
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(sub.isOptional)}
+                        onChange={(e) =>
+                          updateSubject(idx, { isOptional: e.target.checked })
+                        }
+                        className="h-3.5 w-3.5 rounded border-input accent-primary"
+                      />
+                      <span>৪র্থ বিষয় (ঐচ্ছিক)</span>
+                    </label>
                   </div>
                 </div>
               ))}

@@ -6,6 +6,10 @@ import {
 import { ClassRoom } from "@/modules/academics/class.model";
 import { QuickExam } from "./quick-exam.model";
 import { QuickResultEntry } from "./quick-result.model";
+import {
+  QUICK_CLASS_LIST,
+  getDefaultSubjectsForClass,
+} from "./quick-result.constants";
 import type { ExamSubject, ResultType, SubjectMarkInput } from "../grading";
 
 export interface QuickExamItem {
@@ -27,77 +31,37 @@ export interface QuickStudentEntry {
   marks: SubjectMarkInput[];
 }
 
+export interface QuickClassWorkspaceItem {
+  className: string;
+  isSavedInDb: boolean;
+  exam: QuickExamItem;
+  entries: QuickStudentEntry[];
+}
+
 export interface QuickResultsWorkspaceData {
   institution: InstitutionSummary;
-  classSuggestions: string[];
-  exams: QuickExamItem[];
-  entriesByExam: Record<string, QuickStudentEntry[]>;
+  classes: QuickClassWorkspaceItem[];
   isDbConnected: boolean;
 }
 
-const DEFAULT_CLASS_SUGGESTIONS = [
-  "প্লে / নূরানী",
-  "প্রথম শ্রেণি",
-  "দ্বিতীয় শ্রেণি",
-  "তৃতীয় শ্রেণি",
-  "চতুর্থ শ্রেণি",
-  "পঞ্চম শ্রেণি",
-  "ষষ্ঠ শ্রেণি",
-  "সপ্তম শ্রেণি",
-  "অষ্টম শ্রেণি",
-  "নবম শ্রেণি",
-  "দশম শ্রেণি",
-  "হিফজ বিভাগ",
-];
-
-const PREVIEW_QUICK_EXAMS: QuickExamItem[] = [
-  {
-    id: "qexam-1",
-    className: "পঞ্চম শ্রেণি",
-    name: "কুইক বার্ষিক পরীক্ষা ২০২৬",
-    resultType: "GRADE",
-    examDate: "নভেম্বর ২০২৬",
-    subjects: [
-      { name: "বাংলা", fullMarks: 100, passMarks: 33 },
-      { name: "ইংরেজি", fullMarks: 100, passMarks: 33 },
-      { name: "গণিত", fullMarks: 100, passMarks: 33 },
-      { name: "ইসলাম শিক্ষা", fullMarks: 100, passMarks: 33 },
-    ],
-  },
-];
-
-const PREVIEW_QUICK_ENTRIES: Record<string, QuickStudentEntry[]> = {
-  "qexam-1": [
-    {
-      id: "qentry-1",
-      quickExamId: "qexam-1",
-      roll: 1,
-      studentName: "তানভীর আহমেদ",
-      fatherName: "মোঃ রফিকুল ইসলাম",
-      section: "ক",
-      marks: [
-        { subjectName: "বাংলা", obtained: 85, isAbsent: false },
-        { subjectName: "ইংরেজি", obtained: 82, isAbsent: false },
-        { subjectName: "গণিত", obtained: 92, isAbsent: false },
-        { subjectName: "ইসলাম শিক্ষা", obtained: 88, isAbsent: false },
-      ],
+function buildDefaultClassItem(
+  className: string,
+  activeSession: string
+): QuickClassWorkspaceItem {
+  return {
+    className,
+    isSavedInDb: false,
+    exam: {
+      id: "",
+      className,
+      name: "বার্ষিক পরীক্ষা",
+      resultType: "GRADE",
+      subjects: getDefaultSubjectsForClass(className),
+      examDate: activeSession || "২০২৬",
     },
-    {
-      id: "qentry-2",
-      quickExamId: "qexam-1",
-      roll: 2,
-      studentName: "সাদিয়া আক্তার",
-      fatherName: "মোঃ কামরুল হাসান",
-      section: "ক",
-      marks: [
-        { subjectName: "বাংলা", obtained: 76, isAbsent: false },
-        { subjectName: "ইংরেজি", obtained: 72, isAbsent: false },
-        { subjectName: "গণিত", obtained: 81, isAbsent: false },
-        { subjectName: "ইসলাম শিক্ষা", obtained: 79, isAbsent: false },
-      ],
-    },
-  ],
-};
+    entries: [],
+  };
+}
 
 export async function getQuickResultsWorkspaceData(): Promise<QuickResultsWorkspaceData> {
   const institution = await getActiveInstitution();
@@ -105,9 +69,9 @@ export async function getQuickResultsWorkspaceData(): Promise<QuickResultsWorksp
   if (!isDatabaseConfigured()) {
     return {
       institution,
-      classSuggestions: DEFAULT_CLASS_SUGGESTIONS,
-      exams: PREVIEW_QUICK_EXAMS,
-      entriesByExam: PREVIEW_QUICK_ENTRIES,
+      classes: QUICK_CLASS_LIST.map((cls) =>
+        buildDefaultClassItem(cls, institution.activeSession)
+      ),
       isDbConnected: false,
     };
   }
@@ -123,7 +87,7 @@ export async function getQuickResultsWorkspaceData(): Promise<QuickResultsWorksp
         institutionId: institution.id,
         sessionId: institution.sessionId,
       })
-        .sort({ createdAt: -1 })
+        .sort({ updatedAt: -1 })
         .lean(),
       QuickResultEntry.find({
         institutionId: institution.id,
@@ -133,34 +97,13 @@ export async function getQuickResultsWorkspaceData(): Promise<QuickResultsWorksp
         .lean(),
     ]);
 
-    const dbClassNames = classDocs.map((c) => c.name);
-    const classSuggestions =
-      dbClassNames.length > 0
-        ? Array.from(new Set([...dbClassNames, ...DEFAULT_CLASS_SUGGESTIONS]))
-        : DEFAULT_CLASS_SUGGESTIONS;
-
-    const exams: QuickExamItem[] = examDocs.map((e) => ({
-      id: e._id.toString(),
-      className: e.className,
-      name: e.name,
-      resultType: e.resultType,
-      subjects: e.subjects.map((s) => ({
-        name: s.name,
-        fullMarks: s.fullMarks,
-        passMarks: s.passMarks,
-      })),
-      examDate: e.examDate ?? "",
-    }));
-
-    const entriesByExam: Record<string, QuickStudentEntry[]> = {};
+    const entriesByExamId = new Map<string, QuickStudentEntry[]>();
     for (const r of entryDocs) {
-      const quickExamId = r.quickExamId.toString();
-      if (!entriesByExam[quickExamId]) {
-        entriesByExam[quickExamId] = [];
-      }
-      entriesByExam[quickExamId].push({
+      const qid = r.quickExamId.toString();
+      const list = entriesByExamId.get(qid) ?? [];
+      list.push({
         id: r._id.toString(),
-        quickExamId,
+        quickExamId: qid,
         roll: r.roll,
         studentName: r.studentName,
         fatherName: r.fatherName ?? "",
@@ -171,22 +114,68 @@ export async function getQuickResultsWorkspaceData(): Promise<QuickResultsWorksp
           isAbsent: m.isAbsent,
         })),
       });
+      entriesByExamId.set(qid, list);
     }
+
+    // প্রতি ক্লাসের জন্য সর্বশেষ সেভ করা QuickExam ম্যাপ
+    const examByClassName = new Map<string, (typeof examDocs)[number]>();
+    for (const e of examDocs) {
+      if (!examByClassName.has(e.className)) {
+        examByClassName.set(e.className, e);
+      }
+    }
+
+    const orderedClassNames: string[] = [...QUICK_CLASS_LIST];
+    for (const c of classDocs) {
+      if (!orderedClassNames.includes(c.name)) {
+        orderedClassNames.push(c.name);
+      }
+    }
+    for (const e of examDocs) {
+      if (!orderedClassNames.includes(e.className)) {
+        orderedClassNames.push(e.className);
+      }
+    }
+
+    const classes: QuickClassWorkspaceItem[] = orderedClassNames.map((cls) => {
+      const doc = examByClassName.get(cls);
+      if (!doc) {
+        return buildDefaultClassItem(cls, institution.activeSession);
+      }
+      const examId = doc._id.toString();
+      return {
+        className: cls,
+        isSavedInDb: true,
+        exam: {
+          id: examId,
+          className: doc.className,
+          name: doc.name,
+          resultType: doc.resultType,
+          subjects: doc.subjects.map((s) => ({
+            name: s.name,
+            fullMarks: s.fullMarks,
+            passMarks: s.passMarks,
+            groupName: s.groupName ?? "",
+            isOptional: Boolean(s.isOptional),
+          })),
+          examDate: doc.examDate ?? "",
+        },
+        entries: entriesByExamId.get(examId) ?? [],
+      };
+    });
 
     return {
       institution,
-      classSuggestions,
-      exams,
-      entriesByExam,
+      classes,
       isDbConnected: true,
     };
   } catch (err) {
     console.error("Failed to fetch quick results workspace data:", err);
     return {
       institution,
-      classSuggestions: DEFAULT_CLASS_SUGGESTIONS,
-      exams: PREVIEW_QUICK_EXAMS,
-      entriesByExam: PREVIEW_QUICK_ENTRIES,
+      classes: QUICK_CLASS_LIST.map((cls) =>
+        buildDefaultClassItem(cls, institution.activeSession)
+      ),
       isDbConnected: false,
     };
   }

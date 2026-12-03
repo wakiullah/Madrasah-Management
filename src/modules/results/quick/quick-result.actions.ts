@@ -14,6 +14,8 @@ const quickSubjectSchema = z.object({
   name: z.string().trim().min(1, "বিষয়ের নাম লিখুন"),
   fullMarks: z.coerce.number().min(1, "পূর্ণমান কমপক্ষে ১ হতে হবে"),
   passMarks: z.coerce.number().min(0, "পাস নম্বর ০ বা তার বেশি হতে হবে"),
+  groupName: z.string().trim().optional().default(""),
+  isOptional: z.boolean().optional().default(false),
 });
 
 const createQuickExamSchema = z.object({
@@ -95,6 +97,8 @@ export async function createQuickExamAction(
           name: s.name,
           fullMarks: s.fullMarks,
           passMarks: s.passMarks,
+          groupName: s.groupName ?? "",
+          isOptional: Boolean(s.isOptional),
         })),
         examDate: created.examDate ?? "",
       },
@@ -275,6 +279,8 @@ export async function updateQuickExamAction(
           name: s.name,
           fullMarks: s.fullMarks,
           passMarks: s.passMarks,
+          groupName: s.groupName ?? "",
+          isOptional: Boolean(s.isOptional),
         })),
         examDate: updated.examDate ?? "",
       },
@@ -326,8 +332,189 @@ export async function deleteQuickExamAction(
   }
 }
 
+const upsertQuickExamSchema = z.object({
+  id: z.string().optional().default(""),
+  className: z.string().trim().min(1, "শ্রেণির নাম লিখুন"),
+  name: z.string().trim().min(2, "পরীক্ষার নাম লিখুন"),
+  examDate: z.string().trim().optional().default(""),
+  subjects: z
+    .array(quickSubjectSchema)
+    .min(1, "কমপক্ষে একটি বিষয় যুক্ত করুন"),
+  renamedSubjects: z
+    .array(
+      z.object({
+        from: z.string(),
+        to: z.string(),
+      })
+    )
+    .optional()
+    .default([]),
+});
+
+export async function upsertQuickClassExamAction(
+  payload: z.input<typeof upsertQuickExamSchema>
+): Promise<QuickExamActionResult> {
+  const parsed = upsertQuickExamSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: parsed.error.issues[0]?.message || "তথ্য সঠিক নয়।",
+    };
+  }
+
+  const seenNames = new Set<string>();
+  for (const sub of parsed.data.subjects) {
+    if (sub.passMarks > sub.fullMarks) {
+      return {
+        success: false,
+        message: `"${sub.name}" বিষয়ের পাস নম্বর পূর্ণমানের চেয়ে বেশি হতে পারবে না।`,
+      };
+    }
+    if (seenNames.has(sub.name)) {
+      return {
+        success: false,
+        message: `"${sub.name}" বিষয়টি একাধিকবার দেওয়া হয়েছে।`,
+      };
+    }
+    seenNames.add(sub.name);
+  }
+
+  if (!isDatabaseConfigured()) {
+    return {
+      success: true,
+      message: "প্রিভিউ মোডে পরীক্ষার তথ্য হালনাগাদ হয়েছে।",
+      exam: {
+        id: parsed.data.id || `qexam-${Date.now()}`,
+        className: parsed.data.className,
+        name: parsed.data.name,
+        resultType: "GRADE",
+        subjects: parsed.data.subjects,
+        examDate: parsed.data.examDate,
+      },
+    };
+  }
+
+  try {
+    await connectDB();
+    const institution = await getActiveInstitution();
+
+    const filter =
+      parsed.data.id && mongoose.isValidObjectId(parsed.data.id)
+        ? { _id: new mongoose.Types.ObjectId(parsed.data.id), institutionId: institution.id }
+        : {
+            institutionId: institution.id,
+            sessionId: institution.sessionId,
+            className: parsed.data.className,
+          };
+
+    const upserted = await QuickExam.findOneAndUpdate(
+      filter,
+      {
+        $set: {
+          institutionId: institution.id,
+          sessionId: institution.sessionId,
+          className: parsed.data.className,
+          name: parsed.data.name,
+          examDate: parsed.data.examDate,
+          subjects: parsed.data.subjects,
+        },
+      },
+      { new: true, upsert: true }
+    );
+
+    const renameMap = new Map<string, string>();
+    for (const r of parsed.data.renamedSubjects) {
+      if (r.from && r.to && r.from !== r.to) {
+        renameMap.set(r.from, r.to);
+      }
+    }
+
+    const existingEntries = await QuickResultEntry.find({
+      institutionId: institution.id,
+      quickExamId: upserted._id,
+    });
+
+    if (existingEntries.length > 0) {
+      const bulkOps = existingEntries.map((entry) => {
+        const mappedMarks = entry.marks.map((m) => ({
+          subjectName: renameMap.get(m.subjectName) ?? m.subjectName,
+          obtained: m.obtained,
+          isAbsent: m.isAbsent,
+        }));
+
+        const computed = computeStudentResult(
+          {
+            id: entry._id.toString(),
+            roll: entry.roll,
+            name: entry.studentName,
+            fatherName: entry.fatherName ?? "",
+            section: entry.section ?? "",
+          },
+          parsed.data.subjects,
+          mappedMarks
+        );
+
+        return {
+          updateOne: {
+            filter: { _id: entry._id },
+            update: {
+              $set: {
+                marks: computed.subjects.map((s) => ({
+                  subjectName: s.subjectName,
+                  obtained: s.obtained,
+                  isAbsent: s.isAbsent,
+                })),
+                totalObtained: computed.totalObtained,
+                totalFullMarks: computed.totalFullMarks,
+                percentage: computed.percentage,
+                gpa: computed.gpa,
+                letterGrade: computed.letterGrade,
+                isPassed: computed.isPassed,
+              },
+            },
+          },
+        };
+      });
+
+      await QuickResultEntry.bulkWrite(
+        bulkOps as unknown as Parameters<typeof QuickResultEntry.bulkWrite>[0]
+      );
+    }
+
+    revalidatePath("/results/quick");
+
+    return {
+      success: true,
+      message: "পরীক্ষার তথ্য ও বিষয়সমূহ সংরক্ষিত হয়েছে।",
+      exam: {
+        id: upserted._id.toString(),
+        className: upserted.className,
+        name: upserted.name,
+        resultType: upserted.resultType,
+        subjects: upserted.subjects.map((s) => ({
+          name: s.name,
+          fullMarks: s.fullMarks,
+          passMarks: s.passMarks,
+          groupName: s.groupName ?? "",
+          isOptional: Boolean(s.isOptional),
+        })),
+        examDate: upserted.examDate ?? "",
+      },
+    };
+  } catch (err) {
+    console.error("Upsert quick class exam error:", err);
+    return {
+      success: false,
+      message: "পরীক্ষার তথ্য সংরক্ষণ করা যায়নি। পুনরায় চেষ্টা করুন।",
+    };
+  }
+}
+
 const saveQuickEntriesSchema = z.object({
-  quickExamId: z.string().min(1),
+  quickExamId: z.string().optional().default(""),
+  className: z.string().trim().min(1),
+  examName: z.string().trim().min(2, "পরীক্ষার নাম লিখুন"),
+  examDate: z.string().trim().optional().default(""),
   subjects: z.array(quickSubjectSchema).min(1),
   entries: z.array(
     z.object({
@@ -352,6 +539,7 @@ export async function saveQuickResultsAction(
 ): Promise<{
   success: boolean;
   message: string;
+  quickExamId?: string;
   entries?: QuickStudentEntry[];
 }> {
   const parsed = saveQuickEntriesSchema.safeParse(payload);
@@ -376,12 +564,14 @@ export async function saveQuickResultsAction(
   }
 
   if (!isDatabaseConfigured()) {
+    const fallbackExamId = parsed.data.quickExamId || `qexam-${Date.now()}`;
     return {
       success: true,
       message: "প্রিভিউ মোডে কুইক ফলাফল হালনাগাদ হয়েছে।",
+      quickExamId: fallbackExamId,
       entries: parsed.data.entries.map((e, idx) => ({
         id: e.id || `qentry-${Date.now()}-${idx}`,
-        quickExamId: parsed.data.quickExamId,
+        quickExamId: fallbackExamId,
         roll: e.roll,
         studentName: e.studentName,
         fatherName: e.fatherName,
@@ -397,7 +587,44 @@ export async function saveQuickResultsAction(
 
     const instObjectId = new mongoose.Types.ObjectId(institution.id);
     const sessionObjectId = new mongoose.Types.ObjectId(institution.sessionId);
-    const examObjectId = new mongoose.Types.ObjectId(parsed.data.quickExamId);
+
+    let examObjectId: mongoose.Types.ObjectId;
+    if (
+      parsed.data.quickExamId &&
+      mongoose.isValidObjectId(parsed.data.quickExamId)
+    ) {
+      examObjectId = new mongoose.Types.ObjectId(parsed.data.quickExamId);
+      await QuickExam.findOneAndUpdate(
+        { _id: examObjectId, institutionId: instObjectId },
+        {
+          $set: {
+            name: parsed.data.examName,
+            examDate: parsed.data.examDate,
+            subjects: parsed.data.subjects,
+          },
+        }
+      );
+    } else {
+      const upsertedExam = await QuickExam.findOneAndUpdate(
+        {
+          institutionId: instObjectId,
+          sessionId: sessionObjectId,
+          className: parsed.data.className,
+        },
+        {
+          $set: {
+            institutionId: instObjectId,
+            sessionId: sessionObjectId,
+            className: parsed.data.className,
+            name: parsed.data.examName,
+            examDate: parsed.data.examDate,
+            subjects: parsed.data.subjects,
+          },
+        },
+        { new: true, upsert: true }
+      );
+      examObjectId = upsertedExam._id;
+    }
 
     const ops = parsed.data.entries.map((entry) => {
       const computed = computeStudentResult(
@@ -465,6 +692,7 @@ export async function saveQuickResultsAction(
     return {
       success: true,
       message: `${ops.length} জন শিক্ষার্থীর ফলাফল সফলভাবে সংরক্ষিত হয়েছে।`,
+      quickExamId: examObjectId.toString(),
       entries: updatedDocs.map((r) => ({
         id: r._id.toString(),
         quickExamId: r.quickExamId.toString(),

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Printer, Layers } from "lucide-react";
+import { Printer, Layers, Type } from "lucide-react";
 import { toBnDigits } from "@/lib/utils";
 import type { InstitutionSummary } from "@/modules/institution/institution.service";
 import type { ExamItem } from "../result.service";
@@ -23,16 +23,22 @@ function SingleMarksheetCard({
   institution,
   exam,
   student,
+  fontMode,
 }: {
   institution: InstitutionSummary;
   exam: ExamItem;
   student: ComputedStudentResult;
+  fontMode: "sans" | "serif";
 }) {
   const isGradeBased = exam.resultType === "GRADE";
   const isDenseSubjects = student.subjects.length > 8;
 
   return (
-    <div className="rounded-2xl border-2 border-primary/30 bg-white p-4 text-slate-900 shadow-sm sm:p-6 print:box-border print:flex print:h-[296mm] print:max-h-[296mm] print:flex-col print:justify-between print:overflow-hidden print:break-inside-avoid print:break-after-page print:last:break-after-auto print:rounded-none print:border-2 print:border-slate-800 print:p-6 print:shadow-none">
+    <div
+      className={`rounded-2xl border-2 border-primary/30 bg-white p-4 text-slate-900 shadow-sm sm:p-6 print:box-border print:flex print:h-[296mm] print:max-h-[296mm] print:flex-col print:justify-between print:overflow-hidden print:break-inside-avoid print:break-after-page print:last:break-after-auto print:rounded-none print:border-2 print:border-slate-800 print:p-6 print:shadow-none ${
+        fontMode === "serif" ? "font-bn-formal" : "font-sans"
+      }`}
+    >
       <div>
         {/* প্রাতিষ্ঠানিক হেডার */}
         <div className="border-b-2 border-teal-700 pb-4 text-center print:border-slate-800 print:pb-2.5">
@@ -46,7 +52,7 @@ function SingleMarksheetCard({
               {institution.nameAr}
             </p>
           )}
-          <h2 className="mt-1 text-2xl font-extrabold text-teal-900 print:text-xl print:text-black">
+          <h2 className="mt-1 text-2xl font-bold text-teal-900 print:text-xl print:text-black">
             {institution.nameBn}
           </h2>
           <p className="text-xs text-slate-600">{institution.address}</p>
@@ -155,13 +161,40 @@ function SingleMarksheetCard({
             </tr>
           </thead>
           <tbody>
-            {student.subjects.map((sub, idx) => (
+            {student.subjects.map((sub, idx) => {
+              const hasGroup = Boolean(sub.groupName);
+              const isSameAsPrev =
+                hasGroup &&
+                idx > 0 &&
+                student.subjects[idx - 1]?.groupName === sub.groupName;
+
+              let groupRowSpan = 1;
+              if (hasGroup && !isSameAsPrev) {
+                for (let j = idx + 1; j < student.subjects.length; j++) {
+                  if (student.subjects[j]?.groupName === sub.groupName) {
+                    groupRowSpan++;
+                  } else {
+                    break;
+                  }
+                }
+              }
+
+              const effectivePassed = sub.groupIsPassed ?? sub.isPassed;
+              const effectiveGrade = sub.groupLetterGrade ?? sub.letterGrade;
+              const effectiveGp = sub.groupGradePoint ?? sub.gradePoint;
+
+              return (
               <tr key={sub.subjectName}>
                 <td className={`border border-slate-400 px-3 py-2 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>
                   {toBnDigits(idx + 1)}
                 </td>
                 <td className={`border border-slate-400 px-3 py-2 font-medium ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>
-                  {sub.subjectName}
+                  <span>{sub.subjectName}</span>
+                  {sub.isOptional && (
+                    <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 print:border print:border-slate-400 print:bg-transparent print:text-slate-700">
+                      ৪র্থ বিষয়
+                    </span>
+                  )}
                 </td>
                 <td className={`border border-slate-400 px-3 py-2 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>
                   {toBnDigits(sub.fullMarks)}
@@ -171,35 +204,43 @@ function SingleMarksheetCard({
                 </td>
                 <td
                   className={`border border-slate-400 px-3 py-2 text-center font-bold ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"} ${
-                    !sub.isPassed ? "text-red-700" : "text-slate-900"
+                    !effectivePassed ? "text-red-700" : "text-slate-900"
                   }`}
                 >
                   {sub.isAbsent ? "অনুপস্থিত" : toBnDigits(sub.obtained)}
                 </td>
-                {isGradeBased ? (
-                  <>
+                {!isSameAsPrev && (
+                  isGradeBased ? (
+                    <>
+                      <td
+                        rowSpan={groupRowSpan}
+                        className={`border border-slate-400 px-3 py-2 text-center font-bold ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"} ${
+                          !effectivePassed ? "text-red-700" : ""
+                        }`}
+                      >
+                        {effectiveGrade}
+                      </td>
+                      <td
+                        rowSpan={groupRowSpan}
+                        className={`border border-slate-400 px-3 py-2 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}
+                      >
+                        {toBnDigits(effectiveGp.toFixed(2))}
+                      </td>
+                    </>
+                  ) : (
                     <td
-                      className={`border border-slate-400 px-3 py-2 text-center font-bold ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"} ${
-                        !sub.isPassed ? "text-red-700" : ""
+                      rowSpan={groupRowSpan}
+                      className={`border border-slate-400 px-3 py-2 text-center font-semibold ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"} ${
+                        effectivePassed ? "text-emerald-700" : "text-red-700"
                       }`}
                     >
-                      {sub.letterGrade}
+                      {effectivePassed ? "উত্তীর্ণ" : "অকৃতকার্য"}
                     </td>
-                    <td className={`border border-slate-400 px-3 py-2 text-center ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"}`}>
-                      {toBnDigits(sub.gradePoint.toFixed(2))}
-                    </td>
-                  </>
-                ) : (
-                  <td
-                    className={`border border-slate-400 px-3 py-2 text-center font-semibold ${isDenseSubjects ? "print:px-2 print:py-1" : "print:px-2.5 print:py-1.5"} ${
-                      sub.isPassed ? "text-emerald-700" : "text-red-700"
-                    }`}
-                  >
-                    {sub.isPassed ? "উত্তীর্ণ" : "অকৃতকার্য"}
-                  </td>
+                  )
                 )}
               </tr>
-            ))}
+              );
+            })}
 
             {/* সর্বমোট সারি */}
             <tr className="bg-slate-50 font-bold">
@@ -255,6 +296,11 @@ function SingleMarksheetCard({
             <strong>
               {toBnDigits(student.gpa.toFixed(2))} ({student.letterGrade})
             </strong>
+            {student.optionalBonusGpa > 0 && (
+              <span className="ml-1.5 text-[11px] font-normal text-slate-600">
+                (৪র্থ বিষয় বোনাস: +{toBnDigits(student.optionalBonusGpa.toFixed(2))})
+              </span>
+            )}
           </span>
         )}
         <span>
@@ -291,6 +337,7 @@ export function IndividualMarksheet({
   onSelectStudent,
 }: IndividualMarksheetProps) {
   const [printAllMode, setPrintAllMode] = useState(false);
+  const [fontMode, setFontMode] = useState<"sans" | "serif">("serif");
 
   const activeStudent =
     results.find((r) => r.studentId === selectedStudentId) ?? results[0];
@@ -359,6 +406,32 @@ export function IndividualMarksheet({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-background p-1">
+            <Type className="ml-1.5 h-3.5 w-3.5 text-muted-foreground" />
+            <button
+              type="button"
+              onClick={() => setFontMode("serif")}
+              className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                fontMode === "serif"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-secondary"
+              }`}
+            >
+              Noto Serif Bengali
+            </button>
+            <button
+              type="button"
+              onClick={() => setFontMode("sans")}
+              className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                fontMode === "sans"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-secondary"
+              }`}
+            >
+              হিন্দ শিলিগুড়ি
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={handlePrintSingle}
@@ -387,6 +460,7 @@ export function IndividualMarksheet({
               institution={institution}
               exam={exam}
               student={student}
+              fontMode={fontMode}
             />
           ))}
         </div>
@@ -396,6 +470,7 @@ export function IndividualMarksheet({
             institution={institution}
             exam={exam}
             student={activeStudent}
+            fontMode={fontMode}
           />
         )
       )}

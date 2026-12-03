@@ -6,6 +6,8 @@ export interface ExamSubject {
   name: string;
   fullMarks: number;
   passMarks: number;
+  groupName?: string;
+  isOptional?: boolean;
 }
 
 export interface SubjectMarkInput {
@@ -24,6 +26,11 @@ export interface ComputedSubjectResult {
   isPassed: boolean;
   letterGrade: string;
   gradePoint: number;
+  groupName?: string;
+  isOptional?: boolean;
+  groupLetterGrade?: string;
+  groupGradePoint?: number;
+  groupIsPassed?: boolean;
 }
 
 export interface ComputedStudentResult {
@@ -37,6 +44,7 @@ export interface ComputedStudentResult {
   totalFullMarks: number;
   percentage: number;
   gpa: number;
+  optionalBonusGpa: number;
   letterGrade: string;
   isPassed: boolean;
   meritPosition: number | null;
@@ -112,19 +120,15 @@ export function computeStudentResult(
 
   let totalObtained = 0;
   let totalFullMarks = 0;
-  let totalGradePoints = 0;
-  let allPassed = true;
 
-  const subjects: ComputedSubjectResult[] = examSubjects.map((sub) => {
+  const rawSubjects: ComputedSubjectResult[] = examSubjects.map((sub) => {
     const entry = markMap.get(sub.name);
     const isAbsent = entry?.isAbsent ?? false;
-    const rawObtained = isAbsent ? 0 : Math.max(0, Math.min(sub.fullMarks, Number(entry?.obtained ?? 0)));
+    const rawObtained = isAbsent
+      ? 0
+      : Math.max(0, Math.min(sub.fullMarks, Number(entry?.obtained ?? 0)));
     const percentage = sub.fullMarks > 0 ? (rawObtained / sub.fullMarks) * 100 : 0;
     const isPassed = !isAbsent && rawObtained >= sub.passMarks;
-
-    if (!isPassed) {
-      allPassed = false;
-    }
 
     const { letterGrade, gradePoint } = getGradeFromPercentage(
       percentage,
@@ -133,7 +137,6 @@ export function computeStudentResult(
 
     totalObtained += rawObtained;
     totalFullMarks += sub.fullMarks;
-    totalGradePoints += gradePoint;
 
     return {
       subjectName: sub.name,
@@ -145,8 +148,89 @@ export function computeStudentResult(
       isPassed,
       letterGrade,
       gradePoint,
+      groupName: sub.groupName?.trim() || "",
+      isOptional: Boolean(sub.isOptional),
     };
   });
+
+  // সংযুক্ত বিষয় (যেমন বাংলা ১ম + ২য়) ও স্বতন্ত্র বিষয় অনুযায়ী গ্রুপ তৈরি
+  interface SubjectGroupSummary {
+    key: string;
+    isOptional: boolean;
+    isPassed: boolean;
+    letterGrade: string;
+    gradePoint: number;
+  }
+
+  const groupBuckets = new Map<string, ComputedSubjectResult[]>();
+  for (const sub of rawSubjects) {
+    const key = sub.groupName
+      ? `group:${sub.groupName}`
+      : `single:${sub.subjectName}`;
+    const list = groupBuckets.get(key) ?? [];
+    list.push(sub);
+    groupBuckets.set(key, list);
+  }
+
+  const groupResultMap = new Map<string, SubjectGroupSummary>();
+  const groupSummaries: SubjectGroupSummary[] = [];
+
+  for (const [key, items] of groupBuckets.entries()) {
+    const grpFull = items.reduce((s, x) => s + x.fullMarks, 0);
+    const grpPass = items.reduce((s, x) => s + x.passMarks, 0);
+    const grpObtained = items.reduce((s, x) => s + x.obtained, 0);
+    const anyAbsent = items.some((x) => x.isAbsent);
+    const grpPassed = !anyAbsent && grpObtained >= grpPass;
+    const grpPct = grpFull > 0 ? (grpObtained / grpFull) * 100 : 0;
+    const { letterGrade, gradePoint } = getGradeFromPercentage(grpPct, grpPassed);
+    const isOptional = items.some((x) => x.isOptional);
+
+    const summary: SubjectGroupSummary = {
+      key,
+      isOptional,
+      isPassed: grpPassed,
+      letterGrade,
+      gradePoint,
+    };
+    groupResultMap.set(key, summary);
+    groupSummaries.push(summary);
+  }
+
+  const subjects: ComputedSubjectResult[] = rawSubjects.map((sub) => {
+    const key = sub.groupName
+      ? `group:${sub.groupName}`
+      : `single:${sub.subjectName}`;
+    const grp = groupResultMap.get(key)!;
+    return {
+      ...sub,
+      groupLetterGrade: grp.letterGrade,
+      groupGradePoint: grp.gradePoint,
+      groupIsPassed: grp.isPassed,
+    };
+  });
+
+  const compulsoryGroups = groupSummaries.filter((g) => !g.isOptional);
+  const optionalGroups = groupSummaries.filter((g) => g.isOptional);
+
+  const effectiveCompulsory =
+    compulsoryGroups.length > 0 ? compulsoryGroups : groupSummaries;
+
+  const allPassed = effectiveCompulsory.every((g) => g.isPassed);
+
+  const compulsoryGpSum = effectiveCompulsory.reduce(
+    (sum, g) => sum + g.gradePoint,
+    0
+  );
+
+  const optionalBonusGpa = Number(
+    optionalGroups
+      .reduce(
+        (sum, g) =>
+          sum + (g.isPassed && g.gradePoint > 2.0 ? g.gradePoint - 2.0 : 0),
+        0
+      )
+      .toFixed(2)
+  );
 
   const overallPercentage =
     totalFullMarks > 0
@@ -154,8 +238,15 @@ export function computeStudentResult(
       : 0;
 
   const gpa =
-    allPassed && examSubjects.length > 0
-      ? Number((totalGradePoints / examSubjects.length).toFixed(2))
+    allPassed && effectiveCompulsory.length > 0
+      ? Math.min(
+          5.0,
+          Number(
+            ((compulsoryGpSum + optionalBonusGpa) / effectiveCompulsory.length).toFixed(
+              2
+            )
+          )
+        )
       : 0;
 
   const letterGrade = getLetterGradeFromGpa(gpa, allPassed);
@@ -171,6 +262,7 @@ export function computeStudentResult(
     totalFullMarks,
     percentage: overallPercentage,
     gpa,
+    optionalBonusGpa,
     letterGrade,
     isPassed: allPassed,
     meritPosition: null,

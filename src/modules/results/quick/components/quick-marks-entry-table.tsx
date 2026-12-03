@@ -478,6 +478,20 @@ export function QuickMarksEntryTable({
                             /{toBnDigits(sub.fullMarks)}
                           </span>
                         </div>
+                        {(sub.groupName || sub.isOptional) && (
+                          <div className="mt-0.5 flex flex-wrap gap-1">
+                            {sub.groupName && (
+                              <span className="rounded bg-primary/10 px-1 py-0.2 text-[9px] font-medium text-primary">
+                                {sub.groupName}
+                              </span>
+                            )}
+                            {sub.isOptional && (
+                              <span className="rounded bg-amber-500/15 px-1 py-0.2 text-[9px] font-medium text-amber-700 dark:text-amber-400">
+                                ৪র্থ
+                              </span>
+                            )}
+                          </div>
+                        )}
 
                         <div className="mt-1.5 flex items-center gap-2">
                           <input
@@ -570,6 +584,20 @@ export function QuickMarksEntryTable({
                       পূর্ণ: {toBnDigits(sub.fullMarks)} | পাস:{" "}
                       {toBnDigits(sub.passMarks)}
                     </div>
+                    {(sub.groupName || sub.isOptional) && (
+                      <div className="mt-0.5 flex justify-center gap-1">
+                        {sub.groupName && (
+                          <span className="rounded bg-primary/10 px-1 text-[9px] font-medium text-primary">
+                            {sub.groupName}
+                          </span>
+                        )}
+                        {sub.isOptional && (
+                          <span className="rounded bg-amber-500/15 px-1 text-[9px] font-medium text-amber-700 dark:text-amber-400">
+                            ৪র্থ বিষয়
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </th>
                 ))}
                 <th className="min-w-[115px] px-3 py-3 text-center font-semibold">
