@@ -19,6 +19,7 @@ export interface QuickExamItem {
   resultType: ResultType;
   subjects: ExamSubject[];
   examDate: string;
+  isArchived?: boolean;
 }
 
 export interface QuickStudentEntry {
@@ -31,11 +32,17 @@ export interface QuickStudentEntry {
   marks: SubjectMarkInput[];
 }
 
+export interface ArchivedQuickExamBundle {
+  exam: QuickExamItem;
+  entries: QuickStudentEntry[];
+}
+
 export interface QuickClassWorkspaceItem {
   className: string;
   isSavedInDb: boolean;
   exam: QuickExamItem;
   entries: QuickStudentEntry[];
+  archivedExams: ArchivedQuickExamBundle[];
 }
 
 export interface QuickResultsWorkspaceData {
@@ -58,8 +65,10 @@ function buildDefaultClassItem(
       resultType: "GRADE",
       subjects: getDefaultSubjectsForClass(className),
       examDate: activeSession || "২০২৬",
+      isArchived: false,
     },
     entries: [],
+    archivedExams: [],
   };
 }
 
@@ -117,11 +126,16 @@ export async function getQuickResultsWorkspaceData(): Promise<QuickResultsWorksp
       entriesByExamId.set(qid, list);
     }
 
-    // প্রতি ক্লাসের জন্য সর্বশেষ সেভ করা QuickExam ম্যাপ
-    const examByClassName = new Map<string, (typeof examDocs)[number]>();
+    // প্রতি ক্লাসের জন্য সক্রিয় ও আর্কাইভ করা QuickExam আলাদা করা
+    const activeExamByClass = new Map<string, (typeof examDocs)[number]>();
+    const archivedByClass = new Map<string, (typeof examDocs)[number][]>();
     for (const e of examDocs) {
-      if (!examByClassName.has(e.className)) {
-        examByClassName.set(e.className, e);
+      if (e.isArchived) {
+        const list = archivedByClass.get(e.className) ?? [];
+        list.push(e);
+        archivedByClass.set(e.className, list);
+      } else if (!activeExamByClass.has(e.className)) {
+        activeExamByClass.set(e.className, e);
       }
     }
 
@@ -137,30 +151,45 @@ export async function getQuickResultsWorkspaceData(): Promise<QuickResultsWorksp
       }
     }
 
+    const mapExamDoc = (doc: (typeof examDocs)[number]): QuickExamItem => ({
+      id: doc._id.toString(),
+      className: doc.className,
+      name: doc.name,
+      resultType: doc.resultType,
+      subjects: doc.subjects.map((s) => ({
+        name: s.name,
+        fullMarks: s.fullMarks,
+        passMarks: s.passMarks,
+        groupName: s.groupName ?? "",
+        isOptional: Boolean(s.isOptional),
+      })),
+      examDate: doc.examDate ?? "",
+      isArchived: Boolean(doc.isArchived),
+    });
+
     const classes: QuickClassWorkspaceItem[] = orderedClassNames.map((cls) => {
-      const doc = examByClassName.get(cls);
+      const doc = activeExamByClass.get(cls);
+      const archivedDocs = archivedByClass.get(cls) ?? [];
+      const archivedExams: ArchivedQuickExamBundle[] = archivedDocs.map((aDoc) => {
+        const aExam = mapExamDoc(aDoc);
+        return {
+          exam: aExam,
+          entries: entriesByExamId.get(aExam.id) ?? [],
+        };
+      });
+
       if (!doc) {
-        return buildDefaultClassItem(cls, institution.activeSession);
+        const fallback = buildDefaultClassItem(cls, institution.activeSession);
+        return { ...fallback, archivedExams };
       }
-      const examId = doc._id.toString();
+
+      const activeExam = mapExamDoc(doc);
       return {
         className: cls,
         isSavedInDb: true,
-        exam: {
-          id: examId,
-          className: doc.className,
-          name: doc.name,
-          resultType: doc.resultType,
-          subjects: doc.subjects.map((s) => ({
-            name: s.name,
-            fullMarks: s.fullMarks,
-            passMarks: s.passMarks,
-            groupName: s.groupName ?? "",
-            isOptional: Boolean(s.isOptional),
-          })),
-          examDate: doc.examDate ?? "",
-        },
-        entries: entriesByExamId.get(examId) ?? [],
+        exam: activeExam,
+        entries: entriesByExamId.get(activeExam.id) ?? [],
+        archivedExams,
       };
     });
 

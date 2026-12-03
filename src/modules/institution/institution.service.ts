@@ -16,6 +16,7 @@ export interface InstitutionSummary {
   phone: string;
   email: string;
   logoUrl: string;
+  headSignatureUrl: string;
   padTopText: string;
   headTitle: string;
   headName: string;
@@ -36,6 +37,7 @@ const DEFAULT_PREVIEW_INSTITUTION: InstitutionSummary = {
   phone: "০১৭০০-০০০০০০",
   email: "info@madrasa.edu.bd",
   logoUrl: "",
+  headSignatureUrl: "",
   padTopText: "বিসমিল্লাহির রাহমানির রাহীম",
   headTitle: "মুহতামিম / প্রধান শিক্ষক",
   headName: "মাওলানা আব্দুর রহমান",
@@ -102,6 +104,7 @@ export async function getActiveInstitution(): Promise<InstitutionSummary> {
       phone: inst.phone,
       email: inst.email ?? "",
       logoUrl: inst.logoUrl ?? "",
+      headSignatureUrl: inst.headSignatureUrl ?? "",
       padTopText: inst.padTopText ?? "বিসমিল্লাহির রাহমানির রাহীম",
       headTitle: inst.headTitle ?? "প্রধান শিক্ষক / মুহতামিম",
       headName: inst.headName ?? "",

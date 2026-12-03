@@ -16,6 +16,7 @@ const institutionUpdateSchema = z.object({
   phone: z.string().trim().min(6, "সঠিক মোবাইল নম্বর লিখুন"),
   email: z.string().trim().optional().default(""),
   logoUrl: z.string().optional().default(""),
+  headSignatureUrl: z.string().optional().default(""),
   padTopText: z.string().trim().optional().default(""),
   headTitle: z.string().trim().optional().default(""),
   headName: z.string().trim().optional().default(""),
@@ -56,6 +57,9 @@ export async function updateInstitutionAction(
     revalidatePath("/");
     revalidatePath("/settings");
     revalidatePath("/documents");
+    revalidatePath("/results");
+    revalidatePath("/results/quick");
+    revalidatePath("/std/result");
 
     return {
       success: true,

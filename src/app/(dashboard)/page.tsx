@@ -12,6 +12,7 @@ import {
   ArrowUpRight,
   Database,
   CheckCircle2,
+  Globe,
 } from "lucide-react";
 import { connectDB } from "@/lib/db";
 import { getActiveInstitution } from "@/modules/institution/institution.service";
@@ -42,6 +43,13 @@ const QUICK_ACTIONS = [
     href: "/results",
     icon: Award,
     color: "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300",
+  },
+  {
+    title: "অনলাইন রেজাল্ট পোর্টাল",
+    description: "শিক্ষার্থী ও অভিভাবকদের জন্য উন্মুক্ত মার্কশিট চেক পোর্টাল (/std/result)",
+    href: "/std/result",
+    icon: Globe,
+    color: "bg-cyan-50 text-cyan-700 dark:bg-cyan-950/60 dark:text-cyan-300",
   },
   {
     title: "রুটিন ব্যবস্থাপনা",

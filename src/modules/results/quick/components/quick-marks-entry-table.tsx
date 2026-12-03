@@ -16,6 +16,8 @@ import {
   ChevronDown,
   ChevronUp,
   X,
+  Download,
+  Upload,
 } from "lucide-react";
 import { toBnDigits, cn } from "@/lib/utils";
 import { computeStudentResult } from "../../grading";
@@ -35,6 +37,7 @@ interface QuickMarksEntryTableProps {
     patch: { obtained?: number; isAbsent?: boolean }
   ) => void;
   onDeleteRow: (rowId: string) => void;
+  onImportEntries: (entries: QuickStudentEntry[]) => void;
   onSaveAll: () => void;
   isPending: boolean;
   hasUnsavedChanges: boolean;
@@ -44,6 +47,39 @@ interface QuickMarksEntryTableProps {
 const NO_SPINNER_CLASS =
   "[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none";
 
+function toEnDigits(str: string): string {
+  const bn = "০১২৩৪৫৬৭৮৯";
+  return str.replace(/[০-৯]/g, (d) => String(bn.indexOf(d)));
+}
+
+function parseCsvLine(line: string): string[] {
+  const result: string[] = [];
+  let current = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        current += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      result.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
 export function QuickMarksEntryTable({
   exam,
   entries,
@@ -51,6 +87,7 @@ export function QuickMarksEntryTable({
   onUpdateRow,
   onUpdateMark,
   onDeleteRow,
+  onImportEntries,
   onSaveAll,
   isPending,
   hasUnsavedChanges,
@@ -124,6 +161,94 @@ export function QuickMarksEntryTable({
       }, 20);
     } else {
       handleAddAndFocus();
+    }
+  }
+
+  function handleDownloadSampleCsv() {
+    const headers = [
+      "রোল",
+      "শিক্ষার্থীর নাম",
+      "পিতার নাম",
+      ...exam.subjects.map((s) => s.name),
+    ];
+    const sampleRow = [
+      "1",
+      "নমুনা শিক্ষার্থী",
+      "পিতার নাম",
+      ...exam.subjects.map(() => "80"),
+    ];
+    const csv = "\uFEFF" + [headers, sampleRow].map((r) => r.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${exam.className} - নমুনা ফরম্যাট.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleCsvUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    const text = (await file.text()).replace(/^\uFEFF/, "");
+    const lines = text
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    if (lines.length < 2) return;
+
+    const headerCells = parseCsvLine(lines[0]);
+    const subjectIndexMap = new Map<string, number>();
+    exam.subjects.forEach((sub, idx) => {
+      const foundIdx = headerCells.findIndex(
+        (h) => h === sub.name || h.startsWith(`${sub.name} (`)
+      );
+      subjectIndexMap.set(sub.name, foundIdx >= 0 ? foundIdx : 3 + idx);
+    });
+
+    const imported: QuickStudentEntry[] = [];
+    for (let i = 1; i < lines.length; i++) {
+      const cells = parseCsvLine(lines[i]);
+      const rollNum = Math.max(1, Number(toEnDigits(cells[0] || "")) || i);
+      const studentName = (cells[1] || "").trim();
+      if (!studentName) continue;
+      const fatherName = (cells[2] || "").trim();
+
+      const marks = exam.subjects.map((sub) => {
+        const colIdx = subjectIndexMap.get(sub.name) ?? -1;
+        const rawVal = colIdx >= 0 ? (cells[colIdx] || "").trim() : "0";
+        const isAbsent =
+          rawVal === "অনু" ||
+          rawVal === "অনুপস্থিত" ||
+          rawVal.toLowerCase() === "abs" ||
+          rawVal.toLowerCase() === "absent";
+        const num = isAbsent
+          ? 0
+          : Math.max(0, Math.min(sub.fullMarks, Number(toEnDigits(rawVal)) || 0));
+        return {
+          subjectName: sub.name,
+          obtained: num,
+          isAbsent,
+        };
+      });
+
+      imported.push({
+        id: `temp-${Date.now()}-${i}`,
+        quickExamId: exam.id,
+        roll: rollNum,
+        studentName,
+        fatherName,
+        section: "",
+        marks,
+      });
+    }
+
+    if (imported.length > 0) {
+      onImportEntries(imported);
     }
   }
 
@@ -211,6 +336,27 @@ export function QuickMarksEntryTable({
                 <span>{allCollapsed ? "সব খুলুন" : "সব গুটিয়ে রাখুন"}</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={handleDownloadSampleCsv}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground hover:bg-secondary cursor-pointer"
+              title="এক্সেল/CSV নমুনা ফরম্যাট ডাউনলোড করুন"
+            >
+              <Download className="h-3.5 w-3.5 text-primary" />
+              <span>নমুনা CSV</span>
+            </button>
+
+            <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground hover:bg-secondary">
+              <Upload className="h-3.5 w-3.5 text-primary" />
+              <span>CSV ইমপোর্ট</span>
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                className="hidden"
+                onChange={handleCsvUpload}
+              />
+            </label>
 
             <button
               type="button"

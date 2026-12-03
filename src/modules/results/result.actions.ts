@@ -14,6 +14,8 @@ const subjectSchema = z.object({
   name: z.string().trim().min(1, "বিষয়ের নাম লিখুন"),
   fullMarks: z.coerce.number().min(1, "পূর্ণমান কমপক্ষে ১ হতে হবে"),
   passMarks: z.coerce.number().min(0, "পাস নম্বর ০ বা তার বেশি হতে হবে"),
+  groupName: z.string().trim().optional().default(""),
+  isOptional: z.boolean().optional().default(false),
 });
 
 const createExamSchema = z.object({
@@ -98,6 +100,8 @@ export async function createExamAction(
           name: s.name,
           fullMarks: s.fullMarks,
           passMarks: s.passMarks,
+          groupName: s.groupName ?? "",
+          isOptional: Boolean(s.isOptional),
         })),
         examDate: created.examDate ?? "",
       },

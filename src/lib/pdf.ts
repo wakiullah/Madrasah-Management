@@ -17,15 +17,27 @@ function excludeNoPrint(node: HTMLElement): boolean {
 /**
  * একটি DOM এলিমেন্টকে নিখুঁত বাংলা/আরবি/ইংরেজি ফন্টসহ ফুল-ব্লিড A4 (210mm × 297mm) PDF হিসেবে ডাউনলোড করে
  */
+const A4_WIDTH_PX = 794;
+const A4_HEIGHT_PX = 1123;
+
 export async function downloadElementAsA4Pdf(
   element: HTMLElement,
   filename: string
 ): Promise<void> {
   const dataUrl = await toPng(element, {
     backgroundColor: "#ffffff",
+    width: A4_WIDTH_PX,
+    height: A4_HEIGHT_PX,
     pixelRatio: 2.5,
     cacheBust: true,
     filter: excludeNoPrint,
+    style: {
+      width: `${A4_WIDTH_PX}px`,
+      minHeight: `${A4_HEIGHT_PX}px`,
+      height: `${A4_HEIGHT_PX}px`,
+      transform: "none",
+      margin: "0",
+    },
   });
 
   const pdf = new jsPDF({

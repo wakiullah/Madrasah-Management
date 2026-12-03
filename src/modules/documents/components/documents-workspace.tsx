@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import {
   FileText,
   Award,
@@ -19,6 +19,7 @@ import {
   History,
   Check,
   Download,
+  GripVertical,
 } from "lucide-react";
 import { toBnDigits, cn } from "@/lib/utils";
 import { downloadElementAsA4Pdf } from "@/lib/pdf";
@@ -29,12 +30,14 @@ import type {
   SavedDocumentItem,
 } from "../document.service";
 import {
+  DEFAULT_LANGUAGE_ORDER,
   MadrasaPadHeader,
   MadrasaPadFooter,
   type PadAccentTheme,
   type PadBanglaFont,
   type PadCustomization,
   type PadDesignStyle,
+  type PadLanguageKey,
   type PadLogoPosition,
 } from "./madrasa-pad-header";
 import {
@@ -96,12 +99,16 @@ export function DocumentsWorkspace({
   );
   const [serialCounter, setSerialCounter] = useState(data.nextSerial);
 
+  const [draggedLangKey, setDraggedLangKey] = useState<PadLanguageKey | null>(
+    null
+  );
   const [padConfig, setPadConfig] = useState<PadCustomization>({
     designStyle: "banner",
     preset: "MIXED",
     showBn: true,
-    showEn: Boolean(data.institution.nameEn),
-    showAr: Boolean(data.institution.nameAr),
+    showEn: true,
+    showAr: true,
+    languageOrder: DEFAULT_LANGUAGE_ORDER,
     nameBn: data.institution.nameBn,
     nameEn: data.institution.nameEn,
     nameAr: data.institution.nameAr,
@@ -133,6 +140,25 @@ export function DocumentsWorkspace({
   );
 
   const a4SheetRef = useRef<HTMLDivElement | null>(null);
+  const previewContainerRef = useRef<HTMLDivElement | null>(null);
+  const [previewScale, setPreviewScale] = useState(1);
+
+  useEffect(() => {
+    const el = previewContainerRef.current;
+    if (!el) return;
+
+    const updateScale = () => {
+      const w = el.clientWidth;
+      if (w > 0) {
+        setPreviewScale(Math.min(1, w / 794));
+      }
+    };
+
+    updateScale();
+    const observer = new ResizeObserver(updateScale);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -631,36 +657,84 @@ export function DocumentsWorkspace({
                 {padConfig.preset === "MIXED" && (
                   <div>
                     <label className="mb-1.5 block text-xs font-semibold text-foreground">
-                      প্যাডে কোন কোন ভাষা দেখাবে
+                      প্যাডের ভাষা ও অবস্থান (ড্র্যাগ করে ক্রম পরিবর্তন করুন)
                     </label>
-                    <div className="flex flex-wrap gap-2">
-                      {(
-                        [
-                          { field: "showBn", label: "বাংলা নাম" },
-                          { field: "showEn", label: "ইংরেজি নাম" },
-                          { field: "showAr", label: "আরবি নাম" },
-                        ] as const
-                      ).map((opt) => (
-                        <button
-                          key={opt.field}
-                          type="button"
-                          onClick={() =>
-                            setPadConfig((prev) => ({
-                              ...prev,
-                              [opt.field]: !prev[opt.field],
-                            }))
-                          }
-                          className={cn(
-                            "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
-                            padConfig[opt.field]
-                              ? "border-primary bg-primary/10 text-primary"
-                              : "border-border bg-background text-muted-foreground"
-                          )}
-                        >
-                          {padConfig[opt.field] && <Check className="h-3.5 w-3.5" />}
-                          <span>{opt.label}</span>
-                        </button>
-                      ))}
+                    <div className="space-y-1.5">
+                      {(padConfig.languageOrder ?? DEFAULT_LANGUAGE_ORDER).map(
+                        (langKey, idx) => {
+                          const meta =
+                            langKey === "ar"
+                              ? { field: "showAr" as const, label: "আরবি নাম" }
+                              : langKey === "en"
+                                ? { field: "showEn" as const, label: "ইংরেজি নাম" }
+                                : { field: "showBn" as const, label: "বাংলা নাম" };
+
+                          return (
+                            <div
+                              key={langKey}
+                              draggable
+                              onDragStart={() => setDraggedLangKey(langKey)}
+                              onDragOver={(e) => e.preventDefault()}
+                              onDrop={() => {
+                                if (!draggedLangKey || draggedLangKey === langKey) {
+                                  setDraggedLangKey(null);
+                                  return;
+                                }
+                                setPadConfig((prev) => {
+                                  const curr = [
+                                    ...(prev.languageOrder ?? DEFAULT_LANGUAGE_ORDER),
+                                  ];
+                                  const from = curr.indexOf(draggedLangKey);
+                                  const to = curr.indexOf(langKey);
+                                  if (from >= 0 && to >= 0) {
+                                    curr.splice(from, 1);
+                                    curr.splice(to, 0, draggedLangKey);
+                                  }
+                                  return { ...prev, languageOrder: curr };
+                                });
+                                setDraggedLangKey(null);
+                              }}
+                              className={cn(
+                                "flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition-all cursor-grab active:cursor-grabbing",
+                                padConfig[meta.field]
+                                  ? "border-primary/40 bg-primary/5 text-foreground"
+                                  : "border-border bg-background text-muted-foreground opacity-75"
+                              )}
+                            >
+                              <div className="flex items-center gap-2">
+                                <GripVertical className="h-4 w-4 text-muted-foreground" />
+                                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-secondary text-[10px] font-bold">
+                                  {toBnDigits(idx + 1)}
+                                </span>
+                                <span>{meta.label}</span>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPadConfig((prev) => ({
+                                    ...prev,
+                                    [meta.field]: !prev[meta.field],
+                                  }))
+                                }
+                                className={cn(
+                                  "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer",
+                                  padConfig[meta.field]
+                                    ? "border-primary bg-primary text-primary-foreground"
+                                    : "border-border bg-card text-muted-foreground"
+                                )}
+                              >
+                                {padConfig[meta.field] && (
+                                  <Check className="h-3 w-3" />
+                                )}
+                                <span>
+                                  {padConfig[meta.field] ? "চালু" : "বন্ধ"}
+                                </span>
+                              </button>
+                            </div>
+                          );
+                        }
+                      )}
                     </div>
                   </div>
                 )}
@@ -726,6 +800,37 @@ export function DocumentsWorkspace({
                       }
                       className="h-9 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none"
                     />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-foreground">
+                        ফুটার ইমেইল
+                      </label>
+                      <input
+                        type="email"
+                        value={padConfig.email}
+                        onChange={(e) =>
+                          setPadConfig({ ...padConfig, email: e.target.value })
+                        }
+                        placeholder="info@madrasa.edu.bd"
+                        className="h-9 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-foreground">
+                        ফুটার মোবাইল
+                      </label>
+                      <input
+                        type="text"
+                        value={padConfig.phone}
+                        onChange={(e) =>
+                          setPadConfig({ ...padConfig, phone: e.target.value })
+                        }
+                        placeholder="০১৭০০-০০০০০০"
+                        className="h-9 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none"
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -876,11 +981,30 @@ export function DocumentsWorkspace({
                 <span>সংরক্ষণ করলে সরাসরি PDF ডাউনলোড হবে</span>
               </div>
 
-              {/* আসল ফুল-ব্লিড A4 পেজ (বর্ডার ছাড়া, এপার-ওপার ব্যানার ও লাইন) */}
+              {/* আসল ফুল-ব্লিড A4 পেজ (ফিক্সড 794px প্রস্থ + রেসপন্সিভ স্কেল, যাতে জুম বা স্ক্রিন বদলালেও লাইন না ভাঙে) */}
               <div
-                ref={a4SheetRef}
-                className="relative mx-auto flex aspect-[210/297] w-full flex-col justify-between overflow-hidden bg-white text-slate-900 shadow-md print:aspect-auto print:min-h-[297mm] print:w-[210mm] print:shadow-none"
+                ref={previewContainerRef}
+                className="w-full overflow-hidden print:overflow-visible"
+                style={{
+                  height:
+                    previewScale < 1
+                      ? `${Math.round(1123 * previewScale)}px`
+                      : undefined,
+                }}
               >
+                <div
+                  style={{
+                    transform:
+                      previewScale < 1 ? `scale(${previewScale})` : undefined,
+                    transformOrigin: "top left",
+                    width: "794px",
+                  }}
+                  className="mx-auto print:w-auto print:!transform-none"
+                >
+                  <div
+                    ref={a4SheetRef}
+                    className="relative flex min-h-[1123px] w-[794px] flex-col justify-between overflow-hidden bg-white text-slate-900 shadow-md print:min-h-[297mm] print:w-[210mm] print:shadow-none"
+                  >
                 {/* ওয়াটারমার্ক লোগো */}
                 {padConfig.showWatermark && padConfig.logoUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -898,6 +1022,12 @@ export function DocumentsWorkspace({
                     config={padConfig}
                     memoNo={memoNo}
                     issueDate={issueDate}
+                    onReorderLanguages={(newOrder) =>
+                      setPadConfig((prev) => ({
+                        ...prev,
+                        languageOrder: newOrder,
+                      }))
+                    }
                   />
 
                   {/* টেক্সট এরিয়া (শুধু টেক্সটের জন্য চারপাশে মার্জিন) */}
@@ -972,6 +1102,8 @@ export function DocumentsWorkspace({
 
                   {/* ব্যানার প্যাডের নিচের ইমেইল ও মোবাইল ফুটার বার (এপার থেকে ওপার) */}
                   <MadrasaPadFooter config={padConfig} />
+                </div>
+                  </div>
                 </div>
               </div>
             </div>

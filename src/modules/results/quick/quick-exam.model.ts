@@ -40,14 +40,17 @@ const quickExamSchema = new Schema(
       ],
     },
     examDate: { type: String, trim: true, default: "" },
+    isArchived: { type: Boolean, default: false },
   },
   { timestamps: true }
 );
 
-quickExamSchema.index(
-  { institutionId: 1, sessionId: 1, className: 1, name: 1 },
-  { unique: true }
-);
+quickExamSchema.index({
+  institutionId: 1,
+  sessionId: 1,
+  className: 1,
+  isArchived: 1,
+});
 
 export type QuickExamDoc = InferSchemaType<typeof quickExamSchema> & {
   _id: mongoose.Types.ObjectId;

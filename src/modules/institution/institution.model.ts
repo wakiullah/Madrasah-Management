@@ -24,6 +24,7 @@ const institutionSchema = new Schema(
     email: { type: String, trim: true, default: "" },
     website: { type: String, trim: true, default: "" },
     logoUrl: { type: String, trim: true, default: "" },
+    headSignatureUrl: { type: String, trim: true, default: "" },
     padTopText: {
       type: String,
       trim: true,

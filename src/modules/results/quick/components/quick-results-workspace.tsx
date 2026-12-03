@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  Archive,
   Award,
   BookOpen,
   Calculator,
@@ -11,12 +12,14 @@ import {
   ClipboardEdit,
   FileSpreadsheet,
   GraduationCap,
+  History,
   Loader2,
   RotateCcw,
   Save,
   Settings2,
   Table2,
   Users,
+  X,
   Zap,
 } from "lucide-react";
 import { cn, toBnDigits } from "@/lib/utils";
@@ -29,6 +32,7 @@ import type { ExamItem } from "../../result.service";
 import { CombinedResultSheet } from "../../components/combined-result-sheet";
 import { IndividualMarksheet } from "../../components/individual-marksheet";
 import {
+  archiveAndStartNewQuickExamAction,
   deleteQuickResultEntryAction,
   saveQuickResultsAction,
   upsertQuickClassExamAction,
@@ -68,6 +72,13 @@ export function QuickResultsWorkspace({
     useState<ResultType | null>(null);
   const [selectedStudentId, setSelectedStudentId] = useState<string>("");
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
+  const [viewingArchiveId, setViewingArchiveId] = useState<string | null>(null);
+  const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
+  const [archiveNewName, setArchiveNewName] = useState("");
+  const [archiveNewDate, setArchiveNewDate] = useState(
+    data.institution.activeSession || "২০২৬"
+  );
+  const [archiveCopyStudents, setArchiveCopyStudents] = useState(true);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<{
     type: "success" | "error";
@@ -82,8 +93,19 @@ export function QuickResultsWorkspace({
     );
   }, [classItems, selectedClassName]);
 
-  const activeExam = activeClassItem?.exam ?? null;
-  const activeEntries = activeClassItem?.entries ?? [];
+  const viewingArchivedBundle = useMemo(() => {
+    if (!activeClassItem || !viewingArchiveId) return null;
+    return (
+      activeClassItem.archivedExams.find(
+        (a) => a.exam.id === viewingArchiveId
+      ) ?? null
+    );
+  }, [activeClassItem, viewingArchiveId]);
+
+  const activeExam = viewingArchivedBundle?.exam ?? activeClassItem?.exam ?? null;
+  const activeEntries =
+    viewingArchivedBundle?.entries ?? activeClassItem?.entries ?? [];
+  const isViewingArchive = Boolean(viewingArchivedBundle);
 
   const activeResultMode: ResultType =
     resultModeOverride ?? activeExam?.resultType ?? "GRADE";
@@ -121,6 +143,7 @@ export function QuickResultsWorkspace({
 
   function openClass(className: string) {
     setSelectedClassName(className);
+    setViewingArchiveId(null);
     setActiveTab("entry");
     setResultModeOverride(null);
     setSelectedStudentId("");
@@ -133,7 +156,52 @@ export function QuickResultsWorkspace({
 
   function backToClasses() {
     setSelectedClassName(null);
+    setViewingArchiveId(null);
     router.push("/results/quick", { scroll: false });
+  }
+
+  function handleArchiveAndStartNew(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeClassItem || !archiveNewName.trim()) return;
+
+    startTransition(async () => {
+      const res = await archiveAndStartNewQuickExamAction({
+        currentExamId: activeClassItem.exam.id,
+        className: activeClassItem.className,
+        newExamName: archiveNewName.trim(),
+        newExamDate: archiveNewDate.trim(),
+        subjects: activeClassItem.exam.subjects,
+        copyStudents: archiveCopyStudents,
+        entries: activeClassItem.entries.map((ent) => ({
+          roll: ent.roll,
+          studentName: ent.studentName,
+          fatherName: ent.fatherName,
+          section: ent.section,
+        })),
+      });
+
+      if (res.success && res.newExam) {
+        updateActiveClass((prev) => ({
+          ...prev,
+          isSavedInDb: true,
+          archivedExams: prev.exam.id
+            ? [{ exam: { ...prev.exam, isArchived: true }, entries: prev.entries }, ...prev.archivedExams]
+            : prev.archivedExams,
+          exam: res.newExam!,
+          entries: res.newEntries ?? [],
+        }));
+        setViewingArchiveId(null);
+        setIsArchiveModalOpen(false);
+        setArchiveNewName("");
+        setHasUnsavedChanges(false);
+        setActiveTab("entry");
+      }
+
+      setSaveFeedback({
+        type: res.success ? "success" : "error",
+        text: res.message,
+      });
+    });
   }
 
   function updateActiveClass(
@@ -472,31 +540,95 @@ export function QuickResultsWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setIsSubjectModalOpen(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-secondary cursor-pointer"
-          >
-            <Settings2 className="h-3.5 w-3.5 text-primary" />
-            <span>বিষয় পরিবর্তন / যোগ</span>
-          </button>
+          {activeClassItem.archivedExams.length > 0 && (
+            <div className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-2.5 h-9">
+              <History className="h-3.5 w-3.5 text-muted-foreground" />
+              <select
+                value={viewingArchiveId ?? ""}
+                onChange={(e) => {
+                  const val = e.target.value || null;
+                  setViewingArchiveId(val);
+                  setSelectedStudentId("");
+                  if (val && activeTab === "entry") {
+                    setActiveTab("combined");
+                  }
+                }}
+                className="bg-transparent text-xs font-semibold text-foreground focus:outline-none cursor-pointer"
+              >
+                <option value="">বর্তমান: {activeClassItem.exam.name}</option>
+                {activeClassItem.archivedExams.map((a) => (
+                  <option key={a.exam.id} value={a.exam.id}>
+                    আর্কাইভ: {a.exam.name} {a.exam.examDate ? `(${a.exam.examDate})` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
-          {activeEntries.length > 0 && (
-            <button
-              type="button"
-              onClick={handleResetMarksOnly}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 text-xs font-semibold text-amber-700 hover:bg-amber-500/20 dark:text-amber-400 cursor-pointer"
-              title="নাম ও রোল রেখে শুধু নম্বর ০ করুন"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>নম্বর রিসেট</span>
-            </button>
+          {!isViewingArchive && (
+            <>
+              <button
+                type="button"
+                onClick={() => setIsSubjectModalOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-secondary cursor-pointer"
+              >
+                <Settings2 className="h-3.5 w-3.5 text-primary" />
+                <span>বিষয় পরিবর্তন / যোগ</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setArchiveNewName("");
+                  setArchiveNewDate(activeClassItem.exam.examDate || "২০২৬");
+                  setIsArchiveModalOpen(true);
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/10 px-3 text-xs font-semibold text-primary hover:bg-primary/20 cursor-pointer"
+                title="আগের পরীক্ষাটি আর্কাইভে রেখে নতুন পরীক্ষা শুরু করুন"
+              >
+                <Archive className="h-3.5 w-3.5" />
+                <span>নতুন পরীক্ষা (আর্কাইভ)</span>
+              </button>
+
+              {activeEntries.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleResetMarksOnly}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 text-xs font-semibold text-amber-700 hover:bg-amber-500/20 dark:text-amber-400 cursor-pointer"
+                  title="নাম ও রোল রেখে শুধু নম্বর ০ করুন"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>নম্বর রিসেট</span>
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>
 
-      {/* সরাসরি পরীক্ষার নাম ও সাল এডিট বার */}
-      <div className="no-print rounded-2xl border border-border bg-card p-3.5 sm:p-4">
+      {isViewingArchive ? (
+        <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs">
+          <div className="flex items-center gap-2 font-medium text-amber-800 dark:text-amber-300">
+            <Archive className="h-4 w-4 shrink-0" />
+            <span>
+              আপনি পূর্ববর্তী আর্কাইভকৃত পরীক্ষা{" "}
+              <strong>&ldquo;{activeExam.name}&rdquo;</strong> দেখছেন (শুধুমাত্র দেখার ও প্রিন্টের জন্য)।
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setViewingArchiveId(null);
+              setSelectedStudentId("");
+            }}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-amber-600 px-3 text-xs font-semibold text-white hover:bg-amber-700 cursor-pointer"
+          >
+            <span>সক্রিয় পরীক্ষায় ফিরুন</span>
+          </button>
+        </div>
+      ) : (
+        /* সরাসরি পরীক্ষার নাম ও সাল এডিট বার */
+        <div className="no-print rounded-2xl border border-border bg-card p-3.5 sm:p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-[2]">
             <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">
@@ -553,6 +685,7 @@ export function QuickResultsWorkspace({
           </button>
         </div>
       </div>
+      )}
 
       {/* ট্যাব সুইচার ও মেধাক্রম মোড */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
@@ -635,7 +768,7 @@ export function QuickResultsWorkspace({
         )}
       </div>
 
-      {activeTab === "entry" && (
+      {activeTab === "entry" && !isViewingArchive && (
         <QuickMarksEntryTable
           exam={activeExam}
           entries={activeEntries}
@@ -643,6 +776,17 @@ export function QuickResultsWorkspace({
           onUpdateRow={handleUpdateRow}
           onUpdateMark={handleUpdateMark}
           onDeleteRow={handleDeleteRow}
+          onImportEntries={(imported) => {
+            setHasUnsavedChanges(true);
+            setSaveFeedback({
+              type: "success",
+              text: `${toBnDigits(imported.length)} জন শিক্ষার্থীর তথ্য CSV থেকে লোড হয়েছে। স্থায়ীভাবে সেভ করতে "সব সংরক্ষণ করুন" বাটনে ক্লিক করুন।`,
+            });
+            updateActiveClass((prev) => ({
+              ...prev,
+              entries: [...prev.entries, ...imported],
+            }));
+          }}
           onSaveAll={handleSaveAll}
           isPending={isPending}
           hasUnsavedChanges={hasUnsavedChanges}
@@ -708,6 +852,92 @@ export function QuickResultsWorkspace({
           });
         }}
       />
+
+      {/* আর্কাইভ ও নতুন পরীক্ষা মোডাল */}
+      {isArchiveModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div className="flex items-center gap-2">
+                <Archive className="h-4 w-4 text-primary" />
+                <h2 className="text-base font-bold text-foreground">
+                  নতুন পরীক্ষা শুরু করুন
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsArchiveModalOpen(false)}
+                className="rounded-lg p-1 text-muted-foreground hover:bg-secondary cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleArchiveAndStartNew} className="mt-4 space-y-4">
+              <p className="text-xs text-muted-foreground">
+                বর্তমান <strong>{activeClassItem.exam.name}</strong>-এর ফলাফল আর্কাইভে সংরক্ষিত থাকবে এবং আপনি নিচের নামে নতুন পরীক্ষা শুরু করতে পারবেন।
+              </p>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-foreground">
+                  নতুন পরীক্ষার নাম *
+                </label>
+                <input
+                  required
+                  type="text"
+                  value={archiveNewName}
+                  onChange={(e) => setArchiveNewName(e.target.value)}
+                  placeholder="যেমন: অর্ধবার্ষিক পরীক্ষা / বার্ষিক পরীক্ষা"
+                  className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-foreground">
+                  সাল / সময়
+                </label>
+                <input
+                  type="text"
+                  value={archiveNewDate}
+                  onChange={(e) => setArchiveNewDate(e.target.value)}
+                  placeholder="যেমন: ২০২৬"
+                  className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus:border-primary focus:outline-none"
+                />
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-secondary/30 p-3 text-xs font-medium text-foreground">
+                <input
+                  type="checkbox"
+                  checked={archiveCopyStudents}
+                  onChange={(e) => setArchiveCopyStudents(e.target.checked)}
+                  className="h-4 w-4 rounded border-input accent-primary"
+                />
+                <span>
+                  আগের {toBnDigits(activeClassItem.entries.length)} জন শিক্ষার্থীর নাম ও রোল কপি করুন (শূন্য নম্বরসহ)
+                </span>
+              </label>
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setIsArchiveModalOpen(false)}
+                  className="h-9 rounded-lg border border-border px-4 text-xs font-medium text-foreground hover:bg-secondary cursor-pointer"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                >
+                  {isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>আর্কাইভ করে শুরু করুন</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

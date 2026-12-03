@@ -19,16 +19,16 @@ interface IndividualMarksheetProps {
   onSelectStudent: (studentId: string) => void;
 }
 
-function SingleMarksheetCard({
+export function SingleMarksheetCard({
   institution,
   exam,
   student,
-  fontMode,
+  fontMode = "serif",
 }: {
   institution: InstitutionSummary;
   exam: ExamItem;
   student: ComputedStudentResult;
-  fontMode: "sans" | "serif";
+  fontMode?: "sans" | "serif";
 }) {
   const isGradeBased = exam.resultType === "GRADE";
   const isDenseSubjects = student.subjects.length > 8;
@@ -42,6 +42,13 @@ function SingleMarksheetCard({
       <div>
         {/* প্রাতিষ্ঠানিক হেডার */}
         <div className="border-b-2 border-teal-700 pb-4 text-center print:border-slate-800 print:pb-2.5">
+          {institution.logoUrl && (
+            <img
+              src={institution.logoUrl}
+              alt={institution.nameBn}
+              className="mx-auto mb-1 h-14 w-14 object-contain print:h-11 print:w-11"
+            />
+          )}
           {institution.padTopText && (
             <p className="text-xs font-medium text-teal-800">
               {institution.padTopText}
@@ -318,11 +325,20 @@ function SingleMarksheetCard({
         <div className="border-t border-slate-500 pt-1 text-center">
           <p className="font-semibold">শ্রেণি শিক্ষকের স্বাক্ষর</p>
         </div>
-        <div className="border-t border-slate-500 pt-1 text-center">
-          <p className="font-semibold">
-            {institution.headName || institution.headTitle}
-          </p>
-          <p className="text-[11px]">{institution.headTitle}</p>
+        <div className="text-center">
+          {institution.headSignatureUrl && (
+            <img
+              src={institution.headSignatureUrl}
+              alt="Signature"
+              className="mx-auto mb-1 h-9 max-w-[120px] object-contain"
+            />
+          )}
+          <div className="border-t border-slate-500 pt-1">
+            <p className="font-semibold">
+              {institution.headName || institution.headTitle}
+            </p>
+            <p className="text-[11px]">{institution.headTitle}</p>
+          </div>
         </div>
       </div>
     </div>

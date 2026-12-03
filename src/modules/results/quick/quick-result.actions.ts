@@ -405,6 +405,7 @@ export async function upsertQuickClassExamAction(
             institutionId: institution.id,
             sessionId: institution.sessionId,
             className: parsed.data.className,
+            isArchived: { $ne: true },
           };
 
     const upserted = await QuickExam.findOneAndUpdate(
@@ -610,6 +611,7 @@ export async function saveQuickResultsAction(
           institutionId: instObjectId,
           sessionId: sessionObjectId,
           className: parsed.data.className,
+          isArchived: { $ne: true },
         },
         {
           $set: {
@@ -719,6 +721,176 @@ export async function saveQuickResultsAction(
     return {
       success: false,
       message: "ফলাফল সংরক্ষণ করা যায়নি। পুনরায় চেষ্টা করুন।",
+    };
+  }
+}
+
+const archiveExamSchema = z.object({
+  currentExamId: z.string().optional().default(""),
+  className: z.string().trim().min(1),
+  newExamName: z.string().trim().min(2, "নতুন পরীক্ষার নাম লিখুন"),
+  newExamDate: z.string().trim().optional().default(""),
+  subjects: z.array(quickSubjectSchema).min(1),
+  copyStudents: z.boolean().optional().default(true),
+  entries: z
+    .array(
+      z.object({
+        roll: z.number(),
+        studentName: z.string(),
+        fatherName: z.string().optional().default(""),
+        section: z.string().optional().default(""),
+      })
+    )
+    .optional()
+    .default([]),
+});
+
+export async function archiveAndStartNewQuickExamAction(
+  payload: z.input<typeof archiveExamSchema>
+): Promise<{
+  success: boolean;
+  message: string;
+  newExam?: QuickExamItem;
+  newEntries?: QuickStudentEntry[];
+}> {
+  const parsed = archiveExamSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: parsed.error.issues[0]?.message || "তথ্য সঠিক নয়।",
+    };
+  }
+
+  if (!isDatabaseConfigured()) {
+    const newId = `qexam-${Date.now()}`;
+    return {
+      success: true,
+      message: "প্রিভিউ মোডে আগের পরীক্ষা আর্কাইভ করে নতুন পরীক্ষা শুরু হয়েছে।",
+      newExam: {
+        id: newId,
+        className: parsed.data.className,
+        name: parsed.data.newExamName,
+        resultType: "GRADE",
+        subjects: parsed.data.subjects,
+        examDate: parsed.data.newExamDate,
+        isArchived: false,
+      },
+      newEntries: parsed.data.copyStudents
+        ? parsed.data.entries.map((e, idx) => ({
+            id: `temp-${Date.now()}-${idx}`,
+            quickExamId: newId,
+            roll: e.roll,
+            studentName: e.studentName,
+            fatherName: e.fatherName,
+            section: e.section,
+            marks: parsed.data.subjects.map((s) => ({
+              subjectName: s.name,
+              obtained: 0,
+              isAbsent: false,
+            })),
+          }))
+        : [],
+    };
+  }
+
+  try {
+    await connectDB();
+    const institution = await getActiveInstitution();
+
+    // বর্তমান পরীক্ষাটিকে আর্কাইভ হিসেবে চিহ্নিত করা
+    if (
+      parsed.data.currentExamId &&
+      mongoose.isValidObjectId(parsed.data.currentExamId)
+    ) {
+      await QuickExam.findOneAndUpdate(
+        { _id: parsed.data.currentExamId, institutionId: institution.id },
+        { $set: { isArchived: true } }
+      );
+    }
+
+    const created = await QuickExam.create({
+      institutionId: institution.id,
+      sessionId: institution.sessionId,
+      className: parsed.data.className,
+      name: parsed.data.newExamName,
+      examDate: parsed.data.newExamDate,
+      subjects: parsed.data.subjects,
+      isArchived: false,
+    });
+
+    let newEntries: QuickStudentEntry[] = [];
+    if (parsed.data.copyStudents && parsed.data.entries.length > 0) {
+      const zeroMarks = parsed.data.subjects.map((s) => ({
+        subjectName: s.name,
+        obtained: 0,
+        isAbsent: false,
+      }));
+      const totalFullMarks = parsed.data.subjects.reduce(
+        (sum, s) => sum + s.fullMarks,
+        0
+      );
+
+      const docsToInsert = parsed.data.entries.map((e) => ({
+        institutionId: institution.id,
+        sessionId: institution.sessionId,
+        quickExamId: created._id,
+        roll: e.roll,
+        studentName: e.studentName,
+        fatherName: e.fatherName,
+        section: e.section,
+        marks: zeroMarks,
+        totalObtained: 0,
+        totalFullMarks,
+        percentage: 0,
+        gpa: 0,
+        letterGrade: "F",
+        isPassed: false,
+      }));
+
+      const inserted = await QuickResultEntry.insertMany(docsToInsert);
+      newEntries = inserted.map((r) => ({
+        id: r._id.toString(),
+        quickExamId: created._id.toString(),
+        roll: r.roll,
+        studentName: r.studentName,
+        fatherName: r.fatherName ?? "",
+        section: r.section ?? "",
+        marks: r.marks.map((m) => ({
+          subjectName: m.subjectName,
+          obtained: m.obtained,
+          isAbsent: m.isAbsent,
+        })),
+      }));
+    }
+
+    revalidatePath("/results/quick");
+    revalidatePath("/std/result");
+
+    return {
+      success: true,
+      message: "আগের পরীক্ষাটি আর্কাইভে সংরক্ষণ করে নতুন পরীক্ষা শুরু করা হয়েছে।",
+      newExam: {
+        id: created._id.toString(),
+        className: created.className,
+        name: created.name,
+        resultType: created.resultType,
+        subjects: created.subjects.map((s) => ({
+          name: s.name,
+          fullMarks: s.fullMarks,
+          passMarks: s.passMarks,
+          groupName: s.groupName ?? "",
+          isOptional: Boolean(s.isOptional),
+        })),
+        examDate: created.examDate ?? "",
+        isArchived: false,
+      },
+      newEntries,
+    };
+  } catch (err) {
+    console.error("Archive and start new quick exam error:", err);
+    return {
+      success: false,
+      message: "নতুন পরীক্ষা শুরু করা যায়নি। পুনরায় চেষ্টা করুন।",
     };
   }
 }

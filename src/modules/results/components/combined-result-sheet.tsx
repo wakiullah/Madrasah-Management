@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Printer, Trophy, CheckCircle2, XCircle, Users, Type } from "lucide-react";
+import { Printer, Trophy, CheckCircle2, XCircle, Users, Type, Download } from "lucide-react";
 import { toBnDigits } from "@/lib/utils";
 import type { InstitutionSummary } from "@/modules/institution/institution.service";
 import type { ExamItem } from "../result.service";
@@ -48,6 +48,56 @@ export function CombinedResultSheet({
       { once: true }
     );
     window.print();
+  }
+
+  function handleExportCsv() {
+    const escapeCell = (val: string | number) => {
+      const str = String(val ?? "");
+      if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const headers = [
+      "রোল",
+      "শিক্ষার্থীর নাম",
+      "পিতার নাম",
+      ...exam.subjects.map((s) => `${s.name} (${s.fullMarks})`),
+      "মোট প্রাপ্ত",
+      "শতকরা (%)",
+      ...(isGradeBased ? ["GPA", "গ্রেড"] : []),
+      "ফলাফল",
+      "মেধাক্রম",
+    ];
+
+    const rows = results.map((row) => [
+      row.roll,
+      row.name,
+      row.fatherName || "",
+      ...row.subjects.map((s) => (s.isAbsent ? "অনুপস্থিত" : s.obtained)),
+      row.totalObtained,
+      row.percentage,
+      ...(isGradeBased ? [row.gpa.toFixed(2), row.letterGrade] : []),
+      row.isPassed ? "উত্তীর্ণ" : "অকৃতকার্য",
+      formatMeritPositionBn(row.meritPosition),
+    ]);
+
+    const csvContent =
+      "\uFEFF" +
+      [headers, ...rows].map((r) => r.map(escapeCell).join(",")).join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${exam.className} - ${exam.name}.csv`.replace(
+      /[\\/:*?"<>|]/g,
+      "-"
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   }
 
   return (
@@ -142,6 +192,16 @@ export function CombinedResultSheet({
 
           <button
             type="button"
+            onClick={handleExportCsv}
+            disabled={results.length === 0}
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-semibold text-foreground hover:bg-secondary disabled:opacity-50 cursor-pointer"
+          >
+            <Download className="h-4 w-4 text-primary" />
+            <span>Excel / CSV ডাউনলোড</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handlePrint}
             className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
           >
@@ -159,6 +219,13 @@ export function CombinedResultSheet({
       >
         {/* প্রাতিষ্ঠানিক হেডার */}
         <div className="border-b-2 border-primary/70 pb-4 text-center print:border-slate-800">
+          {institution.logoUrl && (
+            <img
+              src={institution.logoUrl}
+              alt={institution.nameBn}
+              className="mx-auto mb-1 h-12 w-12 object-contain print:h-10 print:w-10"
+            />
+          )}
           {institution.padTopText && (
             <p className="text-xs font-medium text-muted-foreground print:text-slate-700">
               {institution.padTopText}
@@ -341,11 +408,20 @@ export function CombinedResultSheet({
           <div className="border-t border-border pt-1.5 text-center print:border-slate-700">
             <p className="font-semibold">পরীক্ষা নিয়ন্ত্রকের স্বাক্ষর</p>
           </div>
-          <div className="border-t border-border pt-1.5 text-center print:border-slate-700">
-            <p className="font-semibold">
-              {institution.headName || institution.headTitle}
-            </p>
-            <p className="text-[11px]">{institution.headTitle}</p>
+          <div className="text-center">
+            {institution.headSignatureUrl && (
+              <img
+                src={institution.headSignatureUrl}
+                alt="Signature"
+                className="mx-auto mb-1 h-8 max-w-[110px] object-contain"
+              />
+            )}
+            <div className="border-t border-border pt-1.5 print:border-slate-700">
+              <p className="font-semibold">
+                {institution.headName || institution.headTitle}
+              </p>
+              <p className="text-[11px]">{institution.headTitle}</p>
+            </div>
           </div>
         </div>
       </div>

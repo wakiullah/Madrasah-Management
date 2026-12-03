@@ -146,6 +146,8 @@ export async function getResultsWorkspaceData(): Promise<ResultsWorkspaceData> {
           name: s.name,
           fullMarks: s.fullMarks,
           passMarks: s.passMarks,
+          groupName: s.groupName ?? "",
+          isOptional: Boolean(s.isOptional),
         })),
         examDate: e.examDate ?? "",
       };

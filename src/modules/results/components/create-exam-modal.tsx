@@ -6,12 +6,18 @@ import type { ClassOption } from "@/modules/students/student.service";
 import type { ExamItem } from "../result.service";
 import type { ResultType } from "../grading";
 import { createExamAction } from "../result.actions";
+import {
+  ALIM_DEFAULT_SUBJECTS,
+  DAKHIL_DEFAULT_SUBJECTS,
+} from "../quick/quick-result.constants";
 
 interface SubjectDraft {
   key: string;
   name: string;
   fullMarks: string;
   passMarks: string;
+  groupName: string;
+  isOptional: boolean;
 }
 
 interface CreateExamModalProps {
@@ -22,11 +28,11 @@ interface CreateExamModalProps {
 }
 
 const DEFAULT_SUBJECTS: SubjectDraft[] = [
-  { key: "s-1", name: "বাংলা", fullMarks: "100", passMarks: "33" },
-  { key: "s-2", name: "ইংরেজি", fullMarks: "100", passMarks: "33" },
-  { key: "s-3", name: "গণিত", fullMarks: "100", passMarks: "33" },
-  { key: "s-4", name: "আরবি ও কুরআন", fullMarks: "100", passMarks: "33" },
-  { key: "s-5", name: "ইসলাম ও নৈতিক শিক্ষা", fullMarks: "100", passMarks: "33" },
+  { key: "s-1", name: "বাংলা", fullMarks: "100", passMarks: "33", groupName: "", isOptional: false },
+  { key: "s-2", name: "ইংরেজি", fullMarks: "100", passMarks: "33", groupName: "", isOptional: false },
+  { key: "s-3", name: "গণিত", fullMarks: "100", passMarks: "33", groupName: "", isOptional: false },
+  { key: "s-4", name: "আরবি ও কুরআন", fullMarks: "100", passMarks: "33", groupName: "", isOptional: false },
+  { key: "s-5", name: "ইসলাম ও নৈতিক শিক্ষা", fullMarks: "100", passMarks: "33", groupName: "", isOptional: false },
 ];
 
 export function CreateExamModal({
@@ -53,14 +59,29 @@ export function CreateExamModal({
         name: "",
         fullMarks: "100",
         passMarks: "33",
+        groupName: "",
+        isOptional: false,
       },
     ]);
+  }
+
+  function applyBoardPreset(list: typeof DAKHIL_DEFAULT_SUBJECTS) {
+    setSubjects(
+      list.map((s, idx) => ({
+        key: `preset-${Date.now()}-${idx}`,
+        name: s.name,
+        fullMarks: String(s.fullMarks),
+        passMarks: String(s.passMarks),
+        groupName: s.groupName ?? "",
+        isOptional: Boolean(s.isOptional),
+      }))
+    );
   }
 
   function updateSubject(
     key: string,
     field: keyof SubjectDraft,
-    value: string
+    value: string | boolean
   ) {
     setSubjects((prev) =>
       prev.map((s) => (s.key === key ? { ...s, [field]: value } : s))
@@ -82,6 +103,8 @@ export function CreateExamModal({
         name: s.name.trim(),
         fullMarks: Number(s.fullMarks) || 100,
         passMarks: Number(s.passMarks) || 0,
+        groupName: s.groupName.trim(),
+        isOptional: s.isOptional,
       }));
 
     if (validSubjects.length === 0) {
@@ -238,75 +261,121 @@ export function CreateExamModal({
 
             {/* বিষয়সমূহ */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-xs font-bold text-foreground">
                   পরীক্ষার বিষয়সমূহ, পূর্ণমান ও পাস নম্বর *
                 </label>
-                <button
-                  type="button"
-                  onClick={addSubject}
-                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold text-primary hover:bg-secondary cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>বিষয় যোগ করুন</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => applyBoardPreset(DAKHIL_DEFAULT_SUBJECTS)}
+                    className="rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/20 cursor-pointer"
+                  >
+                    দাখিল প্রিসেট
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyBoardPreset(ALIM_DEFAULT_SUBJECTS)}
+                    className="rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/20 cursor-pointer"
+                  >
+                    আলিম প্রিসেট
+                  </button>
+                  <button
+                    type="button"
+                    onClick={addSubject}
+                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold text-primary hover:bg-secondary cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>বিষয় যোগ করুন</span>
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-2">
                 {subjects.map((sub) => (
                   <div
                     key={sub.key}
-                    className="grid grid-cols-12 items-center gap-2"
+                    className="rounded-xl border border-border/70 bg-secondary/15 p-2.5"
                   >
-                    <div className="col-span-6">
-                      <input
-                        required
-                        type="text"
-                        value={sub.name}
-                        onChange={(e) =>
-                          updateSubject(sub.key, "name", e.target.value)
-                        }
-                        placeholder="বিষয়ের নাম"
-                        className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none"
-                      />
+                    <div className="grid grid-cols-12 items-center gap-2">
+                      <div className="col-span-6">
+                        <input
+                          required
+                          type="text"
+                          value={sub.name}
+                          onChange={(e) =>
+                            updateSubject(sub.key, "name", e.target.value)
+                          }
+                          placeholder="বিষয়ের নাম"
+                          className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:border-primary focus:outline-none"
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <input
+                          required
+                          type="number"
+                          min={1}
+                          value={sub.fullMarks}
+                          onChange={(e) =>
+                            updateSubject(sub.key, "fullMarks", e.target.value)
+                          }
+                          title="পূর্ণমান"
+                          placeholder="পূর্ণমান"
+                          className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm text-foreground focus:border-primary focus:outline-none"
+                        />
+                      </div>
+                      <div className="col-span-3">
+                        <input
+                          required
+                          type="number"
+                          min={0}
+                          value={sub.passMarks}
+                          onChange={(e) =>
+                            updateSubject(sub.key, "passMarks", e.target.value)
+                          }
+                          title="পাস নম্বর"
+                          placeholder="পাস নম্বর"
+                          className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm text-foreground focus:border-primary focus:outline-none"
+                        />
+                      </div>
+                      <div className="col-span-1 text-right">
+                        <button
+                          type="button"
+                          onClick={() => removeSubject(sub.key)}
+                          disabled={subjects.length <= 1}
+                          className="rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-30 cursor-pointer"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="col-span-2">
-                      <input
-                        required
-                        type="number"
-                        min={1}
-                        value={sub.fullMarks}
-                        onChange={(e) =>
-                          updateSubject(sub.key, "fullMarks", e.target.value)
-                        }
-                        title="পূর্ণমান"
-                        placeholder="পূর্ণমান"
-                        className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm text-foreground focus:border-primary focus:outline-none"
-                      />
-                    </div>
-                    <div className="col-span-3">
-                      <input
-                        required
-                        type="number"
-                        min={0}
-                        value={sub.passMarks}
-                        onChange={(e) =>
-                          updateSubject(sub.key, "passMarks", e.target.value)
-                        }
-                        title="পাস নম্বর"
-                        placeholder="পাস নম্বর"
-                        className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm text-foreground focus:border-primary focus:outline-none"
-                      />
-                    </div>
-                    <div className="col-span-1 text-right">
-                      <button
-                        type="button"
-                        onClick={() => removeSubject(sub.key)}
-                        disabled={subjects.length <= 1}
-                        className="rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-30 cursor-pointer"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+
+                    <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                      <div className="flex flex-1 items-center gap-1.5 min-w-[160px]">
+                        <span className="shrink-0 text-[10px] font-medium text-muted-foreground">
+                          সংযুক্ত গ্রুপ:
+                        </span>
+                        <input
+                          type="text"
+                          value={sub.groupName}
+                          onChange={(e) =>
+                            updateSubject(sub.key, "groupName", e.target.value)
+                          }
+                          placeholder="যেমন: বাংলা (ঐচ্ছিক)"
+                          className="h-7 w-full rounded-md border border-input bg-background px-2 text-[11px] focus:border-primary focus:outline-none"
+                        />
+                      </div>
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-foreground">
+                        <input
+                          type="checkbox"
+                          checked={sub.isOptional}
+                          onChange={(e) =>
+                            updateSubject(sub.key, "isOptional", e.target.checked)
+                          }
+                          className="h-3.5 w-3.5 rounded border-input accent-primary"
+                        />
+                        <span>৪র্থ বিষয় (ঐচ্ছিক)</span>
+                      </label>
                     </div>
                   </div>
                 ))}
