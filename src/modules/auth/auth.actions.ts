@@ -1,10 +1,15 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { connectDB, isDatabaseConfigured } from "@/lib/db";
-import { clearSessionCookie, setSessionCookie } from "@/lib/auth";
+import {
+  clearSessionCookie,
+  getCurrentSession,
+  setSessionCookie,
+} from "@/lib/auth";
 import { User } from "./user.model";
 import { Institution } from "@/modules/institution/institution.model";
 import { AcademicSession } from "@/modules/academics/session.model";
@@ -193,4 +198,168 @@ export async function setupInstitutionAction(
 export async function logoutAction(): Promise<void> {
   await clearSessionCookie();
   redirect("/login");
+}
+
+const changeEmailSchema = z.object({
+  newEmail: z.string().trim().email("সঠিক নতুন ইমেইল ঠিকানা লিখুন"),
+  currentPassword: z.string().min(1, "বর্তমান পাসওয়ার্ড লিখুন"),
+});
+
+export async function changeAccountEmailAction(payload: {
+  newEmail: string;
+  currentPassword: string;
+}): Promise<{ success: boolean; message: string; newEmail?: string }> {
+  const parsed = changeEmailSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: parsed.error.issues[0]?.message || "তথ্য সঠিক নয়।",
+    };
+  }
+
+  if (!isDatabaseConfigured()) {
+    return {
+      success: false,
+      message: "প্রিভিউ মোডে ডেটাবেস সংযুক্ত নেই।",
+    };
+  }
+
+  try {
+    const session = await getCurrentSession();
+    if (!session) {
+      return {
+        success: false,
+        message: "ইমেইল পরিবর্তন করতে অনুগ্রহ করে লগইন করুন।",
+      };
+    }
+
+    await connectDB();
+    const user = await User.findById(session.userId);
+    if (!user) {
+      return { success: false, message: "ব্যবহারকারী খুঁজে পাওয়া যায়নি।" };
+    }
+
+    const validPassword = await bcrypt.compare(
+      parsed.data.currentPassword,
+      user.passwordHash
+    );
+    if (!validPassword) {
+      return { success: false, message: "বর্তমান পাসওয়ার্ড সঠিক নয়।" };
+    }
+
+    const normalizedEmail = parsed.data.newEmail.toLowerCase();
+    if (normalizedEmail === user.email) {
+      return {
+        success: false,
+        message: "নতুন ইমেইলটি বর্তমান ইমেইলের মতোই।",
+      };
+    }
+
+    const duplicate = await User.findOne({
+      institutionId: user.institutionId,
+      email: normalizedEmail,
+      _id: { $ne: user._id },
+    }).lean();
+
+    if (duplicate) {
+      return {
+        success: false,
+        message: "এই ইমেইলটি ইতিমধ্যে অন্য অ্যাকাউন্টে ব্যবহৃত হচ্ছে।",
+      };
+    }
+
+    user.email = normalizedEmail;
+    await user.save();
+
+    await setSessionCookie({
+      ...session,
+      email: normalizedEmail,
+    });
+
+    revalidatePath("/settings");
+
+    return {
+      success: true,
+      message: "লগইন ইমেইল সফলভাবে পরিবর্তন হয়েছে।",
+      newEmail: normalizedEmail,
+    };
+  } catch (err) {
+    console.error("Change email error:", err);
+    return {
+      success: false,
+      message: "ইমেইল পরিবর্তন করা যায়নি। পুনরায় চেষ্টা করুন।",
+    };
+  }
+}
+
+const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "বর্তমান পাসওয়ার্ড লিখুন"),
+    newPassword: z
+      .string()
+      .min(6, "নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে"),
+    confirmPassword: z.string().min(1, "নতুন পাসওয়ার্ড নিশ্চিত করুন"),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "নতুন পাসওয়ার্ড ও নিশ্চিতকরণ পাসওয়ার্ড মিলছে না।",
+    path: ["confirmPassword"],
+  });
+
+export async function changeAccountPasswordAction(payload: {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}): Promise<{ success: boolean; message: string }> {
+  const parsed = changePasswordSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: parsed.error.issues[0]?.message || "তথ্য সঠিক নয়।",
+    };
+  }
+
+  if (!isDatabaseConfigured()) {
+    return {
+      success: false,
+      message: "প্রিভিউ মোডে ডেটাবেস সংযুক্ত নেই।",
+    };
+  }
+
+  try {
+    const session = await getCurrentSession();
+    if (!session) {
+      return {
+        success: false,
+        message: "পাসওয়ার্ড পরিবর্তন করতে অনুগ্রহ করে লগইন করুন।",
+      };
+    }
+
+    await connectDB();
+    const user = await User.findById(session.userId);
+    if (!user) {
+      return { success: false, message: "ব্যবহারকারী খুঁজে পাওয়া যায়নি।" };
+    }
+
+    const validPassword = await bcrypt.compare(
+      parsed.data.currentPassword,
+      user.passwordHash
+    );
+    if (!validPassword) {
+      return { success: false, message: "বর্তমান পাসওয়ার্ড সঠিক নয়।" };
+    }
+
+    user.passwordHash = await bcrypt.hash(parsed.data.newPassword, 10);
+    await user.save();
+
+    return {
+      success: true,
+      message: "পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে।",
+    };
+  } catch (err) {
+    console.error("Change password error:", err);
+    return {
+      success: false,
+      message: "পাসওয়ার্ড পরিবর্তন করা যায়নি। পুনরায় চেষ্টা করুন।",
+    };
+  }
 }

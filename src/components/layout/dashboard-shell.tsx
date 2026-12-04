@@ -222,10 +222,14 @@ export function DashboardShell({
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="hidden items-center gap-2 rounded-lg border border-border bg-secondary/60 px-3 py-1.5 text-xs font-medium text-foreground sm:inline-flex">
+            <Link
+              href="/settings#sessions"
+              className="hidden items-center gap-2 rounded-lg border border-border bg-secondary/60 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary sm:inline-flex"
+              title="শিক্ষাবর্ষ পরিবর্তন করুন"
+            >
               <CalendarDays className="h-3.5 w-3.5 text-primary" />
               <span>শিক্ষাবর্ষ: {activeSession}</span>
-            </div>
+            </Link>
           </div>
 
           <div className="flex items-center gap-2.5">

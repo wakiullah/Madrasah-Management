@@ -19,6 +19,7 @@ import {
   ChevronDown,
   ChevronUp,
   ArrowLeft,
+  GraduationCap,
 } from "lucide-react";
 import { toBnDigits, cn } from "@/lib/utils";
 import type { ClassOption, StudentRow } from "../student.service";
@@ -29,6 +30,7 @@ import {
 } from "../student.actions";
 import { ClassManagerModal } from "./class-manager-modal";
 import { BulkStudentModal } from "./bulk-student-modal";
+import { ClassPromotionModal } from "./class-promotion-modal";
 
 interface StudentDirectoryProps {
   initialStudents: StudentRow[];
@@ -55,6 +57,7 @@ export function StudentDirectory({
   const [isSingleModalOpen, setIsSingleModalOpen] = useState(false);
   const [isClassManagerOpen, setIsClassManagerOpen] = useState(false);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [isPromotionModalOpen, setIsPromotionModalOpen] = useState(false);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -276,6 +279,14 @@ export function StudentDirectory({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsPromotionModalOpen(true)}
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary cursor-pointer"
+          >
+            <GraduationCap className="h-4 w-4 text-primary" />
+            <span>ক্লাস প্রমোশন</span>
+          </button>
           <button
             type="button"
             onClick={() => setIsClassManagerOpen(true)}
@@ -884,6 +895,13 @@ export function StudentDirectory({
           onClose={() => setIsBulkModalOpen(false)}
         />
       )}
+
+      {/* ক্লাস প্রমোশন মডাল */}
+      <ClassPromotionModal
+        isOpen={isPromotionModalOpen}
+        defaultClassId={selectedClassId !== "ALL" ? selectedClassId : undefined}
+        onClose={() => setIsPromotionModalOpen(false)}
+      />
     </div>
   );
 }
