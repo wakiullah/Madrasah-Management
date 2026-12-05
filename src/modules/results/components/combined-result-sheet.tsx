@@ -218,36 +218,46 @@ export function CombinedResultSheet({
         }`}
       >
         {/* প্রাতিষ্ঠানিক হেডার */}
-        <div className="border-b-2 border-primary/70 pb-4 text-center print:border-slate-800">
+        <div className="flex items-center justify-between gap-3 border-b-2 border-primary/70 pb-3 print:border-slate-800 print:pb-2">
           {institution.logoUrl && (
-            <img
-              src={institution.logoUrl}
-              alt={institution.nameBn}
-              className="mx-auto mb-1 h-12 w-12 object-contain print:h-10 print:w-10"
+            <div className="shrink-0">
+              <img
+                src={institution.logoUrl}
+                alt={institution.nameBn}
+                className="h-16 w-16 object-contain sm:h-20 sm:w-20 print:h-16 print:w-16"
+              />
+            </div>
+          )}
+          <div className="min-w-0 flex-1 text-center">
+            {institution.padTopText && (
+              <p className="text-xs font-medium text-muted-foreground print:text-slate-700">
+                {institution.padTopText}
+              </p>
+            )}
+            <h2 className="mt-0.5 text-xl font-bold text-foreground print:text-black">
+              {institution.nameBn}
+            </h2>
+            <p className="text-xs text-muted-foreground print:text-slate-700">
+              {institution.address}
+            </p>
+            <div className="mt-1.5 inline-flex flex-wrap items-center justify-center gap-2 rounded-lg bg-secondary/70 px-3 py-1 text-xs font-bold text-foreground print:mt-1 print:bg-transparent print:text-black">
+              <span>
+                সম্মিলিত ফলাফল শিট ({isGradeBased ? "গ্রেড ভিত্তিক" : "গ্রেড ছাড়া"})
+              </span>
+              <span>•</span>
+              <span>{exam.name}</span>
+              <span>•</span>
+              <span>শ্রেণি: {exam.className}</span>
+              <span>•</span>
+              <span>শিক্ষাবর্ষ: {institution.activeSession}</span>
+            </div>
+          </div>
+          {institution.logoUrl && (
+            <div
+              className="hidden w-16 shrink-0 sm:block sm:w-20 print:block print:w-16"
+              aria-hidden="true"
             />
           )}
-          {institution.padTopText && (
-            <p className="text-xs font-medium text-muted-foreground print:text-slate-700">
-              {institution.padTopText}
-            </p>
-          )}
-          <h2 className="mt-1 text-xl font-bold text-foreground print:text-black">
-            {institution.nameBn}
-          </h2>
-          <p className="text-xs text-muted-foreground print:text-slate-700">
-            {institution.address}
-          </p>
-          <div className="mt-2 inline-flex flex-wrap items-center justify-center gap-2 rounded-lg bg-secondary/70 px-3 py-1 text-xs font-bold text-foreground print:bg-transparent print:text-black">
-            <span>
-              সম্মিলিত ফলাফল শিট ({isGradeBased ? "গ্রেড ভিত্তিক" : "গ্রেড ছাড়া"})
-            </span>
-            <span>•</span>
-            <span>{exam.name}</span>
-            <span>•</span>
-            <span>শ্রেণি: {exam.className}</span>
-            <span>•</span>
-            <span>শিক্ষাবর্ষ: {institution.activeSession}</span>
-          </div>
         </div>
 
         {/* টেবিল */}

@@ -41,35 +41,45 @@ export function SingleMarksheetCard({
     >
       <div>
         {/* প্রাতিষ্ঠানিক হেডার */}
-        <div className="border-b-2 border-teal-700 pb-4 text-center print:border-slate-800 print:pb-2.5">
+        <div className="flex items-center justify-between gap-3 border-b-2 border-teal-700 pb-3 print:border-slate-800 print:pb-2">
           {institution.logoUrl && (
-            <img
-              src={institution.logoUrl}
-              alt={institution.nameBn}
-              className="mx-auto mb-1 h-14 w-14 object-contain print:h-11 print:w-11"
+            <div className="shrink-0">
+              <img
+                src={institution.logoUrl}
+                alt={institution.nameBn}
+                className="h-16 w-16 object-contain sm:h-20 sm:w-20 print:h-16 print:w-16"
+              />
+            </div>
+          )}
+          <div className="min-w-0 flex-1 text-center">
+            {institution.padTopText && (
+              <p className="text-xs font-medium text-teal-800">
+                {institution.padTopText}
+              </p>
+            )}
+            {institution.nameAr && (
+              <p dir="rtl" className="mt-0.5 text-base font-bold text-slate-800 print:text-sm">
+                {institution.nameAr}
+              </p>
+            )}
+            <h2 className="mt-0.5 text-2xl font-bold text-teal-900 print:text-xl print:text-black">
+              {institution.nameBn}
+            </h2>
+            <p className="text-xs text-slate-600">{institution.address}</p>
+            <div className="mt-2 inline-block rounded-full border border-teal-700 px-5 py-1 text-sm font-bold text-teal-900 print:mt-1 print:border-slate-800 print:px-4 print:py-0.5 print:text-xs print:text-black">
+              {isGradeBased ? "একাডেমিক ট্রান্সক্রিপ্ট / নম্বরপত্র" : "ফলাফল ও নম্বরপত্র"}
+            </div>
+            <p className="mt-1.5 text-xs font-semibold text-slate-700 print:mt-1 print:text-[11px]">
+              {exam.name} {exam.examDate ? `(${exam.examDate})` : ""} — শিক্ষাবর্ষ:{" "}
+              {institution.activeSession}
+            </p>
+          </div>
+          {institution.logoUrl && (
+            <div
+              className="hidden w-16 shrink-0 sm:block sm:w-20 print:block print:w-16"
+              aria-hidden="true"
             />
           )}
-          {institution.padTopText && (
-            <p className="text-xs font-medium text-teal-800">
-              {institution.padTopText}
-            </p>
-          )}
-          {institution.nameAr && (
-            <p dir="rtl" className="mt-0.5 text-base font-bold text-slate-800 print:text-sm">
-              {institution.nameAr}
-            </p>
-          )}
-          <h2 className="mt-1 text-2xl font-bold text-teal-900 print:text-xl print:text-black">
-            {institution.nameBn}
-          </h2>
-          <p className="text-xs text-slate-600">{institution.address}</p>
-          <div className="mt-2.5 inline-block rounded-full border border-teal-700 px-5 py-1 text-sm font-bold text-teal-900 print:mt-1.5 print:border-slate-800 print:px-4 print:py-0.5 print:text-xs print:text-black">
-            {isGradeBased ? "একাডেমিক ট্রান্সক্রিপ্ট / নম্বরপত্র" : "ফলাফল ও নম্বরপত্র"}
-          </div>
-          <p className="mt-1.5 text-xs font-semibold text-slate-700 print:mt-1 print:text-[11px]">
-            {exam.name} {exam.examDate ? `(${exam.examDate})` : ""} — শিক্ষাবর্ষ:{" "}
-            {institution.activeSession}
-          </p>
         </div>
 
         {/* শিক্ষার্থীর তথ্য ও গ্রেডিং স্কেল */}
